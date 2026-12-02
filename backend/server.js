@@ -2,6 +2,7 @@ import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
 import dotenv from "dotenv";
+import path from "path";
 
 import authRoutes from "./routes/authRoutes.js";
 import moodRoutes from "./routes/moodRoutes.js";
@@ -14,16 +15,29 @@ import privacyRoutes from "./routes/privacyRoutes.js";
 import assessmentRoutes from "./routes/assessmentRoutes.js";
 import journalRoutes from "./routes/journalRoutes.js";
 
+// Import seed function
+import { seedAssessments } from "./seed.js";
+
 dotenv.config();
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 
-
+// MongoDB connection with automatic seeding
 mongoose
   .connect(process.env.MONGO_URI || "mongodb://localhost:27017/mentalhealth")
-  .then(() => console.log("MongoDB connected"))
+  .then(async () => {
+    console.log("MongoDB connected");
+    
+    // Automatically seed assessments on startup
+    try {
+      await seedAssessments();
+      console.log("✅ Assessment seeding completed");
+    } catch (error) {
+      console.error("⚠️ Assessment seeding failed:", error.message);
+    }
+  })
   .catch((err) => console.error("MongoDB connection error:", err));
 
 

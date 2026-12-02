@@ -13,25 +13,6 @@ import MoodDistributionChart from "../MoodDistributionChart";
 import MoodRadarChart from "../MoodRadarChart";
 import "./MoodAnalytics.css";
 
-const DEFAULT_SAMPLE_DATA = [
-  { day: "Mon", score: 4.2, entries: 2 },
-  { day: "Tue", score: 3.8, entries: 1 },
-  { day: "Wed", score: 4.5, entries: 3 },
-  { day: "Thu", score: 4.0, entries: 2 },
-  { day: "Fri", score: 4.6, entries: 2 },
-  { day: "Sat", score: 4.8, entries: 3 },
-  { day: "Sun", score: 4.4, entries: 1 },
-];
-
-const SAMPLE_RAW_ENTRIES = [
-  { mood: 4, date: new Date().toISOString() },
-  { mood: 5, date: new Date(Date.now() - 86400000).toISOString() },
-  { mood: 3, date: new Date(Date.now() - 86400000 * 2).toISOString() },
-  { mood: 4, date: new Date(Date.now() - 86400000 * 3).toISOString() },
-  { mood: 5, date: new Date(Date.now() - 86400000 * 4).toISOString() },
-  { mood: 4, date: new Date(Date.now() - 86400000 * 5).toISOString() },
-];
-
 const AnalyticsTooltip = ({ active, payload, label }) => {
   if (active && payload && payload.length && payload[0].value != null) {
     return (
@@ -164,7 +145,7 @@ const MoodAnalytics = () => {
     return {
       avg: avg.toFixed(1),
       highest: highest.toFixed(1),
-      entries: entries || 14,
+      entries: entries,
       trend,
     };
   };
