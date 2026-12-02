@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import axios from "../api/axiosClient";
 import { FiBookOpen, FiSearch, FiFilter } from "react-icons/fi";
 import ResourceCard from "../components/ResourceCard";
+import { MENTOVYA_EDUCATIONAL_RESOURCES } from "../data/mentalWellnessResources";
 
 const ResourcesPage = () => {
   const [resources, setResources] = useState([]);
@@ -15,15 +16,25 @@ const ResourcesPage = () => {
     const fetchResources = async () => {
       try {
         const response = await axios.get("/resources");
-        setResources(response.data);
-        setFilteredResources(response.data);
+        const data =
+          response.data && response.data.length > 0
+            ? response.data
+            : MENTOVYA_EDUCATIONAL_RESOURCES;
+        setResources(data);
+        setFilteredResources(data);
 
         const uniqueCategories = [
-          ...new Set(response.data.map((r) => r.category)),
+          ...new Set(data.map((r) => r.category)),
         ];
         setCategories(uniqueCategories);
       } catch (err) {
-        console.error("Failed to fetch resources", err);
+        console.error("Failed to fetch resources from API, using curated dataset", err);
+        setResources(MENTOVYA_EDUCATIONAL_RESOURCES);
+        setFilteredResources(MENTOVYA_EDUCATIONAL_RESOURCES);
+        const uniqueCategories = [
+          ...new Set(MENTOVYA_EDUCATIONAL_RESOURCES.map((r) => r.category)),
+        ];
+        setCategories(uniqueCategories);
       } finally {
         setLoading(false);
       }

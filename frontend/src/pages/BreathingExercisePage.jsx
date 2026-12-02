@@ -439,34 +439,46 @@ const BreathingExercisePage = () => {
           exit={{ opacity: 0, y: -15 }}
           transition={{ duration: 0.35 }}
         >
-          {/* Header section with calming illustration */}
+          {/* Header section with calming transparent nature backdrop */}
           <header className="breathing-header">
-            <button
-              className="back-nav-btn"
-              onClick={() => navigate("/dashboard")}
-              aria-label="Back to dashboard"
-            >
-              <ArrowLeft size={18} />
-              <span>Dashboard</span>
-            </button>
-
-            <div className="header-badge">
-              <Sparkles size={16} />
-              <span>Mindful Body & Breath Studio</span>
+            {/* Ambient Nature Background with Soft Transparency */}
+            <div className="breathing-header-bg-layer" aria-hidden="true">
+              <img
+                src="https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=1600&q=85"
+                alt=""
+                className="breathing-header-bg-img"
+              />
+              <div className="breathing-header-overlay" />
             </div>
 
-            <h1 className="header-title">Find Your Moment of Calm</h1>
-            <p className="header-subtitle">
-              Explore science-backed breathwork, gentle yoga postures, and somatic relief
-              designed for student wellness and mental reset.
-            </p>
+            <div className="breathing-header-content">
+              <button
+                className="back-nav-btn"
+                onClick={() => navigate("/dashboard")}
+                aria-label="Back to dashboard"
+              >
+                <ArrowLeft size={18} />
+                <span>Dashboard</span>
+              </button>
 
-            {/* Decorative Calming Hero Orb */}
-            <div className="calming-hero-visual" aria-hidden="true">
-              <div className="hero-orb aura-1" />
-              <div className="hero-orb aura-2" />
-              <div className="hero-orb aura-center">
-                <Wind size={36} className="hero-wind-icon" />
+              <div className="header-badge">
+                <Sparkles size={16} />
+                <span>Mindful Body & Breath Studio</span>
+              </div>
+
+              <h1 className="header-title">Find Your Moment of Calm</h1>
+              <p className="header-subtitle">
+                Explore science-backed breathwork, gentle yoga postures, and somatic relief
+                designed for student wellness and mental reset.
+              </p>
+
+              {/* Decorative Calming Hero Orb */}
+              <div className="calming-hero-visual" aria-hidden="true">
+                <div className="hero-orb aura-1" />
+                <div className="hero-orb aura-2" />
+                <div className="hero-orb aura-center">
+                  <Wind size={36} className="hero-wind-icon" />
+                </div>
               </div>
             </div>
           </header>

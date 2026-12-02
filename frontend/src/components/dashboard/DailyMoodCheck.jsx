@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { Heart, TrendingUp, Calendar } from "lucide-react";
 import "./DailyMoodCheck.css";
 
-const DailyMoodCheck = ({ onMoodSubmit }) => {
+const DailyMoodCheck = ({ onMoodSubmit, weeklyStats }) => {
   const [selectedMood, setSelectedMood] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -28,10 +28,11 @@ const DailyMoodCheck = ({ onMoodSubmit }) => {
     }, 1000);
   };
 
-  const weeklyStats = {
-    avgMood: 4.2,
-    streak: 7,
-    totalEntries: 45,
+  // Use props or default to 0
+  const stats = weeklyStats || {
+    avgMood: 0,
+    streak: 0,
+    totalEntries: 0,
   };
 
   return (
@@ -116,7 +117,9 @@ const DailyMoodCheck = ({ onMoodSubmit }) => {
           </div>
           <div className="stat-content">
             <p className="stat-label">Weekly Average</p>
-            <p className="stat-value">{weeklyStats.avgMood.toFixed(1)}/5</p>
+            <p className="stat-value">
+              {stats.avgMood > 0 ? `${stats.avgMood.toFixed(1)}/5` : "No data"}
+            </p>
           </div>
         </motion.div>
 
@@ -131,7 +134,9 @@ const DailyMoodCheck = ({ onMoodSubmit }) => {
           </div>
           <div className="stat-content">
             <p className="stat-label">Current Streak</p>
-            <p className="stat-value">{weeklyStats.streak} days</p>
+            <p className="stat-value">
+              {stats.streak > 0 ? `${stats.streak} days` : "Start today!"}
+            </p>
           </div>
         </motion.div>
 
@@ -146,7 +151,7 @@ const DailyMoodCheck = ({ onMoodSubmit }) => {
           </div>
           <div className="stat-content">
             <p className="stat-label">Total Entries</p>
-            <p className="stat-value">{weeklyStats.totalEntries}</p>
+            <p className="stat-value">{stats.totalEntries}</p>
           </div>
         </motion.div>
       </div>

@@ -64,7 +64,7 @@
   gap: var(--spacing-md, 1rem);
   padding: 1.25rem;
   background: white;
-  border-radius: var(--radius-lg, 24px);
+  border-radius: 4px;
   box-shadow: var(--shadow-soft, 0 4px 24px rgba(32, 35, 56, 0.06));
   border: 1px solid rgba(220, 214, 247, 0.4);
   transition: all var(--transition-base, 300ms ease);
@@ -79,7 +79,7 @@
 .stat-card-icon {
   width: 48px;
   height: 48px;
-  border-radius: var(--radius-md, 16px);
+  border-radius: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -135,7 +135,7 @@
   padding: 0.75rem 1.5rem;
   background: white;
   border: 1px solid rgba(220, 214, 247, 0.5);
-  border-radius: var(--radius-full, 9999px);
+  border-radius: 4px;
   font-family: var(--font-primary, sans-serif);
   font-size: 0.875rem;
   font-weight: 600;
@@ -161,7 +161,7 @@
 /* Chart Container */
 .chart-container {
   background: white;
-  border-radius: var(--radius-xl, 32px);
+  border-radius: 4px;
   padding: var(--spacing-xl, 2rem);
   box-shadow: var(--shadow-soft);
   border: 1px solid rgba(220, 214, 247, 0.4);
@@ -192,7 +192,7 @@
   flex-direction: column;
   padding: 1.5rem;
   background: var(--premium-cream, #F8F7F3);
-  border-radius: var(--radius-lg, 24px);
+  border-radius: 4px;
   border: 1px solid rgba(220, 214, 247, 0.4);
   min-width: 0;
 }

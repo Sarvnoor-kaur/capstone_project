@@ -38,7 +38,7 @@
   padding: 0.65rem 1.25rem;
   background: white;
   border: 1px solid rgba(220, 214, 247, 0.5);
-  border-radius: var(--radius-full);
+  border-radius: 4px;
   font-family: var(--font-primary);
   font-size: 0.875rem;
   font-weight: 600;

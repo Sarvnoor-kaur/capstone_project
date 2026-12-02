@@ -71,8 +71,19 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
+    // Clear authentication data
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+
+    // IMPORTANT: Clear user-specific AI chat data for privacy
+    // This prevents chat history from being accessible after logout
+    const allKeys = Object.keys(localStorage);
+    allKeys.forEach(key => {
+      if (key.startsWith("aiChatMessages_")) {
+        localStorage.removeItem(key);
+      }
+    });
+
     setUser(null);
   };
 

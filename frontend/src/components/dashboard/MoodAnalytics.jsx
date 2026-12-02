@@ -68,8 +68,8 @@ const parseMoodValue = (val) => {
 };
 
 const MoodAnalytics = () => {
-  const [moodData, setMoodData] = useState(DEFAULT_SAMPLE_DATA);
-  const [rawEntries, setRawEntries] = useState(SAMPLE_RAW_ENTRIES);
+  const [moodData, setMoodData] = useState([]);
+  const [rawEntries, setRawEntries] = useState([]);
   const [activeChart, setActiveChart] = useState("trend");
 
   useEffect(() => {
@@ -79,19 +79,16 @@ const MoodAnalytics = () => {
         const response = await axios.get("/mood");
         const moods = response.data || [];
         if (isMounted) {
-          if (Array.isArray(moods) && moods.length > 0) {
-            setRawEntries(moods);
-            processMoodData(moods);
-          } else {
-            setRawEntries(SAMPLE_RAW_ENTRIES);
-            setMoodData(DEFAULT_SAMPLE_DATA);
-          }
+          // Always use real data, even if empty
+          setRawEntries(moods);
+          processMoodData(moods);
         }
       } catch (err) {
-        console.warn("Using sample mood analytics:", err);
+        console.warn("Failed to fetch mood analytics:", err);
         if (isMounted) {
-          setRawEntries(SAMPLE_RAW_ENTRIES);
-          setMoodData(DEFAULT_SAMPLE_DATA);
+          // On error, show empty state, not fake data
+          setRawEntries([]);
+          setMoodData([]);
         }
       }
     };
@@ -103,7 +100,8 @@ const MoodAnalytics = () => {
 
   const processMoodData = (moods) => {
     if (!moods || !moods.length) {
-      setMoodData(DEFAULT_SAMPLE_DATA);
+      // No data - set empty arrays
+      setMoodData([]);
       return;
     }
 
@@ -125,15 +123,15 @@ const MoodAnalytics = () => {
       const avgScore =
         dayMoods.length > 0
           ? dayMoods.reduce((sum, m) => {
-              const val = m.score || parseMoodValue(m.mood);
-              return sum + val;
-            }, 0) / dayMoods.length
+            const val = m.score || parseMoodValue(m.mood);
+            return sum + val;
+          }, 0) / dayMoods.length
           : null;
 
       last7Days.push({
         day: dayStr,
-        score: avgScore ? parseFloat(avgScore.toFixed(1)) : 3.8,
-        entries: dayMoods.length || 1,
+        score: avgScore ? parseFloat(avgScore.toFixed(1)) : null,
+        entries: dayMoods.length,
       });
     }
 
@@ -143,7 +141,7 @@ const MoodAnalytics = () => {
   const getWeeklyStats = () => {
     const validDays = moodData.filter((d) => d.score !== null);
     if (!validDays.length)
-      return { avg: "4.3", highest: "4.8", entries: 14, trend: "up" };
+      return { avg: "0", highest: "0", entries: 0, trend: "neutral" };
 
     const avg =
       validDays.reduce((s, d) => s + d.score, 0) / validDays.length;
@@ -160,8 +158,8 @@ const MoodAnalytics = () => {
       secondAvg > firstAvg
         ? "up"
         : secondAvg < firstAvg
-        ? "down"
-        : "neutral";
+          ? "down"
+          : "neutral";
 
     return {
       avg: avg.toFixed(1),
@@ -230,8 +228,8 @@ const MoodAnalytics = () => {
               {stats.trend === "up"
                 ? "📈 Improving"
                 : stats.trend === "down"
-                ? "📉 Dip"
-                : "➡️ Steady"}
+                  ? "📉 Dip"
+                  : "➡️ Steady"}
             </p>
           </div>
         </div>

@@ -67,7 +67,7 @@ const SAMPLE_RECENT_ACTIVITIES = [
 ];
 
 const RecentActivity = () => {
-  const [recentMoods, setRecentMoods] = useState(SAMPLE_RECENT_ACTIVITIES);
+  const [recentMoods, setRecentMoods] = useState([]);
 
   useEffect(() => {
     let isMounted = true;
@@ -76,16 +76,12 @@ const RecentActivity = () => {
         const response = await axios.get("/mood");
         const moods = (Array.isArray(response?.data) ? response.data : []).slice(0, 5);
         if (isMounted) {
-          if (moods.length > 0) {
-            setRecentMoods(moods);
-          } else {
-            setRecentMoods(SAMPLE_RECENT_ACTIVITIES);
-          }
+          setRecentMoods(moods);
         }
       } catch (err) {
-        console.warn("Could not fetch real moods, showing sample activities", err);
+        console.warn("Could not fetch recent moods:", err);
         if (isMounted) {
-          setRecentMoods(SAMPLE_RECENT_ACTIVITIES);
+          setRecentMoods([]);
         }
       }
     };
@@ -155,34 +151,42 @@ const RecentActivity = () => {
           </div>
 
           <div className="activity-list">
-            {recentMoods.map((entry, index) => {
-              const info = getMoodInfo(entry.mood);
-              return (
-                <motion.div
-                  key={entry._id || index}
-                  className="activity-item"
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.3, delay: index * 0.08 }}
-                >
-                  <div className="activity-item-icon">
-                    <span className="activity-emoji">{info.emoji}</span>
-                  </div>
-                  <div className="activity-item-content">
-                    <p className="activity-item-title">
-                      Mood: <strong>{info.label}</strong>
-                    </p>
-                    {entry.note && (
-                      <p className="activity-item-note">{entry.note}</p>
-                    )}
-                    <span className="activity-item-time">
-                      {formatTimeAgo(entry.createdAt || entry.date)}
-                    </span>
-                  </div>
-                  <CheckCircle size={16} className="activity-check" />
-                </motion.div>
-              );
-            })}
+            {recentMoods.length === 0 ? (
+              <div className="empty-state-activity">
+                <Clock size={48} className="empty-icon" />
+                <p className="empty-text">No recent activity yet</p>
+                <p className="empty-subtext">Start tracking your mood to see your activity here</p>
+              </div>
+            ) : (
+              recentMoods.map((entry, index) => {
+                const info = getMoodInfo(entry.mood);
+                return (
+                  <motion.div
+                    key={entry._id || index}
+                    className="activity-item"
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.3, delay: index * 0.08 }}
+                  >
+                    <div className="activity-item-icon">
+                      <span className="activity-emoji">{info.emoji}</span>
+                    </div>
+                    <div className="activity-item-content">
+                      <p className="activity-item-title">
+                        Mood: <strong>{info.label}</strong>
+                      </p>
+                      {entry.note && (
+                        <p className="activity-item-note">{entry.note}</p>
+                      )}
+                      <span className="activity-item-time">
+                        {formatTimeAgo(entry.createdAt || entry.date)}
+                      </span>
+                    </div>
+                    <CheckCircle size={16} className="activity-check" />
+                  </motion.div>
+                );
+              })
+            )}
           </div>
         </motion.div>
 

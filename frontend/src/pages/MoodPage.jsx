@@ -23,6 +23,7 @@ const MoodPage = () => {
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [statsShape, setStatsShape] = useState("circle");
   const [stats, setStats] = useState({
     total: 0,
     thisWeek: 0,
@@ -141,63 +142,105 @@ const MoodPage = () => {
         </div>
       </motion.div>
 
-      {/* Stats Cards */}
+      {/* Stats Cards Section with Shape Switcher */}
       <motion.div
-        className="mood-stats-grid"
+        className="mood-stats-wrapper"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, delay: 0.1 }}
       >
-        <div className="stat-card glass-card">
-          <div className="stat-icon" style={{ backgroundColor: moodStatus.color + "20" }}>
-            <MoodIcon style={{ color: moodStatus.color }} size={24} />
+        <div className="mood-stats-top-bar">
+          <span className="stats-section-title">Overview Insights</span>
+          <div className="stats-shape-toggle" role="group" aria-label="Card Shape Toggle">
+            <button
+              type="button"
+              className={`shape-toggle-btn ${statsShape === "circle" ? "active" : ""}`}
+              onClick={() => setStatsShape("circle")}
+              title="Circular Shape"
+            >
+              <span className="shape-icon circle-dot" />
+              <span>Circle</span>
+            </button>
+            <button
+              type="button"
+              className={`shape-toggle-btn ${statsShape === "capsule" ? "active" : ""}`}
+              onClick={() => setStatsShape("capsule")}
+              title="Capsule Shape"
+            >
+              <span className="shape-icon capsule-pill" />
+              <span>Capsule</span>
+            </button>
           </div>
-          <div className="stat-content">
-            <div className="stat-value">{stats.avgMood || "0.0"}</div>
-            <div className="stat-label">Average Mood</div>
-            <div className="stat-badge" style={{ color: moodStatus.color }}>
+        </div>
+
+        <div className={`mood-stats-grid shape-${statsShape}`}>
+          {/* Card 1: Average Mood */}
+          <motion.div
+            className={`mood-stat-widget shape-${statsShape} mood-widget-lavender`}
+            whileHover={{ y: -6, scale: 1.02 }}
+            transition={{ duration: 0.25 }}
+          >
+            <div className="widget-inner-ring" />
+            <div className="widget-icon-pill">
+              <MoodIcon size={20} />
+            </div>
+            <div className="widget-stat-value">{stats.avgMood || "0.0"}</div>
+            <div className="widget-stat-label">Average Mood</div>
+            <div className="widget-stat-badge">
               {moodStatus.label}
             </div>
-          </div>
-        </div>
+          </motion.div>
 
-        <div className="stat-card glass-card">
-          <div className="stat-icon" style={{ backgroundColor: "#DCD6F720" }}>
-            <FiBarChart2 style={{ color: "#ADA3DC" }} size={24} />
-          </div>
-          <div className="stat-content">
-            <div className="stat-value">{stats.total}</div>
-            <div className="stat-label">Total Entries</div>
-            <div className="stat-badge" style={{ color: "#ADA3DC" }}>
+          {/* Card 2: Total Entries */}
+          <motion.div
+            className={`mood-stat-widget shape-${statsShape} mood-widget-mint`}
+            whileHover={{ y: -6, scale: 1.02 }}
+            transition={{ duration: 0.25 }}
+          >
+            <div className="widget-inner-ring" />
+            <div className="widget-icon-pill">
+              <FiBarChart2 size={20} />
+            </div>
+            <div className="widget-stat-value">{stats.total}</div>
+            <div className="widget-stat-label">Total Entries</div>
+            <div className="widget-stat-badge">
               All time
             </div>
-          </div>
-        </div>
+          </motion.div>
 
-        <div className="stat-card glass-card">
-          <div className="stat-icon" style={{ backgroundColor: "#B8C9B320" }}>
-            <FiCalendar style={{ color: "#8FA888" }} size={24} />
-          </div>
-          <div className="stat-content">
-            <div className="stat-value">{stats.thisWeek}</div>
-            <div className="stat-label">This Week</div>
-            <div className="stat-badge" style={{ color: "#8FA888" }}>
+          {/* Card 3: Past Week */}
+          <motion.div
+            className={`mood-stat-widget shape-${statsShape} mood-widget-peach`}
+            whileHover={{ y: -6, scale: 1.02 }}
+            transition={{ duration: 0.25 }}
+          >
+            <div className="widget-inner-ring" />
+            <div className="widget-icon-pill">
+              <FiCalendar size={20} />
+            </div>
+            <div className="widget-stat-value">{stats.thisWeek}</div>
+            <div className="widget-stat-label">Past Week</div>
+            <div className="widget-stat-badge">
               Last 7 days
             </div>
-          </div>
-        </div>
+          </motion.div>
 
-        <div className="stat-card glass-card">
-          <div className="stat-icon" style={{ backgroundColor: "#F4CDBB20" }}>
-            <FiZap style={{ color: "#E8A78A" }} size={24} />
-          </div>
-          <div className="stat-content">
-            <div className="stat-value">{stats.streak}</div>
-            <div className="stat-label">Day Streak</div>
-            <div className="stat-badge" style={{ color: "#E8A78A" }}>
-              {stats.streak > 0 ? "Keep going!" : "Start today"}
+          {/* Card 4: Day Streak */}
+          <motion.div
+            className={`mood-stat-widget shape-${statsShape} mood-widget-amber`}
+            whileHover={{ y: -6, scale: 1.02 }}
+            transition={{ duration: 0.25 }}
+          >
+            <div className="widget-inner-ring" />
+            <div className="widget-icon-pill">
+              <FiZap size={20} />
             </div>
-          </div>
+            <div className="widget-stat-value">{stats.streak}</div>
+            <div className="widget-stat-label">Day Streak</div>
+            <div className="widget-stat-badge">
+              {stats.streak > 0 ? `${stats.streak} Day Active` : "Start today"}
+            </div>
+          </motion.div>
         </div>
       </motion.div>
 

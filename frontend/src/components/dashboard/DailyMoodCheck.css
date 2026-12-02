@@ -9,7 +9,7 @@
 
 .mood-check-card {
   background: white;
-  border-radius: var(--radius-xl);
+  border-radius: 4px;
   padding: var(--spacing-2xl);
   box-shadow: var(--shadow-soft);
   border: 1px solid rgba(220, 214, 247, 0.3);
@@ -25,7 +25,7 @@
 .mood-header-icon {
   width: 56px;
   height: 56px;
-  border-radius: var(--radius-md);
+  border-radius: 4px;
   background: var(--gradient-primary);
   display: flex;
   align-items: center;
@@ -65,7 +65,7 @@
   padding: var(--spacing-lg);
   background: var(--premium-cream);
   border: 2px solid transparent;
-  border-radius: var(--radius-lg);
+  border-radius: 4px;
   cursor: pointer;
   transition: all var(--transition-base);
 }
@@ -103,7 +103,7 @@
 .mood-selected-ring {
   position: absolute;
   inset: -4px;
-  border-radius: var(--radius-lg);
+  border-radius: 4px;
   border: 3px solid var(--mood-color);
   pointer-events: none;
 }

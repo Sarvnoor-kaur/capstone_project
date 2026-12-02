@@ -8,30 +8,23 @@ import {
 } from "lucide-react";
 
 // All the existing chart components
-import MoodHeatmap        from "../components/MoodHeatmap";
-import MoodScatterChart   from "../components/MoodScatterChart";
-import MoodTrendChart     from "../components/MoodTrendChart";
+import MoodHeatmap from "../components/MoodHeatmap";
+import MoodScatterChart from "../components/MoodScatterChart";
+import MoodTrendChart from "../components/MoodTrendChart";
 import WeeklyComparisonChart from "../components/WeeklyComparisonChart";
-import TimeOfDayChart     from "../components/TimeOfDayChart";
-import MoodGaugeChart     from "../components/MoodGaugeChart";
+import TimeOfDayChart from "../components/TimeOfDayChart";
+import MoodGaugeChart from "../components/MoodGaugeChart";
 import MoodFrequencyChart from "../components/MoodFrequencyChart";
 import MonthlySummaryChart from "../components/MonthlySummaryChart";
 import MoodDistributionChart from "../components/MoodDistributionChart";
-import MoodRadarChart     from "../components/MoodRadarChart";
+import MoodRadarChart from "../components/MoodRadarChart";
 
 import "./AnalyticsPage.css";
 
-/* ───── sample fallback data ───── */
-const SAMPLE_ENTRIES = Array.from({ length: 30 }, (_, i) => ({
-  mood: Math.floor(Math.random() * 3) + 3,
-  date: new Date(Date.now() - i * 86400000).toISOString(),
-}));
-
 const AnalyticsPage = () => {
   const { user } = useAuth();
-  const [entries, setEntries]   = useState([]);
-  const [loading, setLoading]   = useState(true);
-  const [usingSample, setUsingSample] = useState(false);
+  const [entries, setEntries] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("overview");
 
   const loadEntries = async () => {
@@ -39,16 +32,10 @@ const AnalyticsPage = () => {
     try {
       const res = await axios.get("/mood");
       const data = res.data || [];
-      if (data.length > 0) {
-        setEntries(data);
-        setUsingSample(false);
-      } else {
-        setEntries(SAMPLE_ENTRIES);
-        setUsingSample(true);
-      }
-    } catch {
-      setEntries(SAMPLE_ENTRIES);
-      setUsingSample(true);
+      setEntries(data);
+    } catch (err) {
+      console.error("Failed to load mood entries:", err);
+      setEntries([]);
     } finally {
       setLoading(false);
     }
@@ -59,8 +46,8 @@ const AnalyticsPage = () => {
   /* ─── summary stats ─── */
   const stats = (() => {
     if (!entries.length) return { avg: 0, total: 0, streak: 0, best: 0 };
-    const avg   = (entries.reduce((s, e) => s + e.mood, 0) / entries.length).toFixed(1);
-    const best  = Math.max(...entries.map(e => e.mood));
+    const avg = (entries.reduce((s, e) => s + e.mood, 0) / entries.length).toFixed(1);
+    const best = Math.max(...entries.map(e => e.mood));
     const total = entries.length;
 
     // streak
@@ -78,19 +65,19 @@ const AnalyticsPage = () => {
   })();
 
   const tabs = [
-    { id: "overview",   label: "Overview",          icon: Activity },
-    { id: "trends",     label: "Trends & Timeline", icon: TrendingUp },
-    { id: "breakdown",  label: "Mood Breakdown",    icon: PieChart },
-    { id: "patterns",   label: "Time Patterns",     icon: Clock },
-    { id: "heatmap",    label: "12-Week Heatmap",   icon: Calendar },
-    { id: "monthly",    label: "Monthly Summary",   icon: BarChart2 },
+    { id: "overview", label: "Overview", icon: Activity },
+    { id: "trends", label: "Trends & Timeline", icon: TrendingUp },
+    { id: "breakdown", label: "Mood Breakdown", icon: PieChart },
+    { id: "patterns", label: "Time Patterns", icon: Clock },
+    { id: "heatmap", label: "12-Week Heatmap", icon: Calendar },
+    { id: "monthly", label: "Monthly Summary", icon: BarChart2 },
   ];
 
   const statCards = [
-    { label: "Average Mood",   value: `${stats.avg}/5`, icon: TrendingUp, color: "lavender" },
-    { label: "Total Entries",  value: stats.total,       icon: Activity,   color: "mint"     },
-    { label: "Day Streak",     value: `${stats.streak}d`,icon: Flame,      color: "peach"    },
-    { label: "Best Mood",      value: `${stats.best}/5`, icon: Award,      color: "purple"   },
+    { label: "Average Mood", value: `${stats.avg}/5`, icon: TrendingUp, color: "lavender" },
+    { label: "Total Entries", value: stats.total, icon: Activity, color: "mint" },
+    { label: "Day Streak", value: `${stats.streak}d`, icon: Flame, color: "peach" },
+    { label: "Best Mood", value: `${stats.best}/5`, icon: Award, color: "purple" },
   ];
 
   if (loading) return (
@@ -126,11 +113,12 @@ const AnalyticsPage = () => {
         </button>
       </motion.div>
 
-      {/* ── Sample data notice ── */}
-      {usingSample && (
-        <div className="analytics-sample-notice">
-          <Zap size={15} />
-          Showing demo data — start logging moods to see your real analytics!
+      {/* ── Empty state notice ── */}
+      {entries.length === 0 && (
+        <div className="analytics-empty-notice">
+          <Activity size={48} />
+          <h3>No mood data yet</h3>
+          <p>Start tracking your moods to see beautiful analytics and insights!</p>
         </div>
       )}
 

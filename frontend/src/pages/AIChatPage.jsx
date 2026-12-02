@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import axios from "../api/axiosClient";
-import { FiSend, FiTrash2, FiUser, FiCpu, FiHeart, FiInfo } from "react-icons/fi";
+import { FiSend, FiTrash2, FiUser, FiCpu } from "react-icons/fi";
 
 const AIChatPage = () => {
   const { user } = useAuth();
@@ -21,7 +20,17 @@ const AIChatPage = () => {
   }, [messages, isLoading]);
 
   useEffect(() => {
-    const savedMessages = localStorage.getItem("aiChatMessages");
+    // Use user-specific localStorage key for privacy
+    if (!user || !user._id) return;
+
+    const userChatKey = `aiChatMessages_${user._id}`;
+    const savedMessages = localStorage.getItem(userChatKey);
+
+    // Clean up old shared chat key (security fix)
+    if (localStorage.getItem("aiChatMessages")) {
+      localStorage.removeItem("aiChatMessages");
+    }
+
     if (savedMessages) {
       try {
         setMessages(JSON.parse(savedMessages));
@@ -39,13 +48,15 @@ const AIChatPage = () => {
         },
       ]);
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
-    if (messages.length > 0) {
-      localStorage.setItem("aiChatMessages", JSON.stringify(messages));
+    // Save messages to user-specific localStorage key
+    if (messages.length > 0 && user && user._id) {
+      const userChatKey = `aiChatMessages_${user._id}`;
+      localStorage.setItem(userChatKey, JSON.stringify(messages));
     }
-  }, [messages]);
+  }, [messages, user]);
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
@@ -83,7 +94,7 @@ const AIChatPage = () => {
       console.error("Failed to get AI response:", err);
       setError(
         err.response?.data?.message ||
-          "Unable to reach the support assistant right now. Please try again."
+        "Failed to get response. Please try again."
       );
 
       // Preserve original student message in input box so it is not lost
@@ -96,7 +107,12 @@ const AIChatPage = () => {
 
   const handleClearChat = () => {
     if (window.confirm("Are you sure you want to clear this conversation?")) {
-      localStorage.removeItem("aiChatMessages");
+      // Clear user-specific chat history
+      if (user && user._id) {
+        const userChatKey = `aiChatMessages_${user._id}`;
+        localStorage.removeItem(userChatKey);
+      }
+
       setMessages([
         {
           role: "assistant",
@@ -165,76 +181,23 @@ const AIChatPage = () => {
           <div className="ai-chat-container">
             <div className="messages-container">
               {messages.map((msg, index) => (
-                <div key={index} className="message-wrapper">
-                  <div
-                    className={`message ${
-                      msg.role === "user" ? "user-message" : "ai-message"
+                <div
+                  key={index}
+                  className={`message ${msg.role === "user" ? "user-message" : "ai-message"
                     }`}
-                  >
-                    <div className="message-avatar">
-                      {msg.role === "user" ? <FiUser /> : <FiCpu />}
-                    </div>
-                    <div className="message-content">
-                      <div className="message-text">{msg.content}</div>
-                      <div className="message-timestamp">
-                        {new Date(msg.timestamp).toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </div>
+                >
+                  <div className="message-avatar">
+                    {msg.role === "user" ? <FiUser /> : <FiCpu />}
+                  </div>
+                  <div className="message-content">
+                    <div className="message-text">{msg.content}</div>
+                    <div className="message-timestamp">
+                      {new Date(msg.timestamp).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
                     </div>
                   </div>
-
-                  {/* Crisis support resource card displayed when risk signals are detected */}
-                  {msg.role === "assistant" &&
-                    msg.safetyAssessment?.riskDetected === true && (
-                      <div
-                        className="crisis-support-card"
-                        role="region"
-                        aria-label="Crisis Support Resources"
-                      >
-                        <div className="crisis-card-header">
-                          <FiHeart className="crisis-card-icon" />
-                          <span className="crisis-card-title">
-                            Support Resources Available
-                          </span>
-                        </div>
-                        <p className="crisis-card-text">
-                          We want to ensure you have compassionate, confidential support.
-                          If you or someone you know is feeling overwhelmed, experiencing thoughts
-                          of self-harm, or in distress, please know you are not alone and help is
-                          available 24/7.
-                        </p>
-                        <div className="crisis-resources-grid">
-                          <div className="crisis-resource-item">
-                            <strong>National 988 Suicide & Crisis Lifeline</strong>
-                            <span>Call or text <strong>988</strong> (Free, confidential, 24/7)</span>
-                          </div>
-                          <div className="crisis-resource-item">
-                            <strong>Crisis Text Line</strong>
-                            <span>Text <strong>HOME</strong> to <strong>741741</strong></span>
-                          </div>
-                        </div>
-                        <div className="crisis-card-actions">
-                          <Link to="/support" className="btn btn-primary btn-small">
-                            Connect with Campus Counselor
-                          </Link>
-                        </div>
-                      </div>
-                    )}
-
-                  {/* Discreet notice when AI safety assessment was inconclusive or unavailable */}
-                  {msg.role === "assistant" &&
-                    msg.safetyAssessment &&
-                    msg.safetyAssessment.riskDetected === null && (
-                      <div className="safety-offline-notice">
-                        <FiInfo />
-                        <span>
-                          Safety screening was inconclusive or temporarily unavailable.
-                          Campus counseling and 24/7 crisis lines (988) are always accessible.
-                        </span>
-                      </div>
-                    )}
                 </div>
               ))}
 

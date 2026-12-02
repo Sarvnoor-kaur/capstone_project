@@ -85,63 +85,309 @@
   font-size: 1.25rem;
 }
 
-/* Stats Grid */
-.mood-stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 1.5rem;
+/* ======================================================== */
+/* MOOD STATS WIDGETS - CIRCLE & CAPSULE WELLNESS STYLES    */
+/* ======================================================== */
+
+.mood-stats-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
 }
 
-.stat-card {
+.mood-stats-top-bar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  padding: 0 0.5rem;
+}
+
+.stats-section-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748B;
+}
+
+/* Shape Switcher */
+.stats-shape-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(220, 214, 247, 0.6);
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(32, 35, 56, 0.04);
+}
+
+.shape-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #64748B;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.shape-toggle-btn:hover {
+  color: #202338;
+}
+
+.shape-toggle-btn.active {
+  background: linear-gradient(135deg, #A99BEA 0%, #8B7FD9 100%);
+  color: white;
+  box-shadow: 0 2px 8px rgba(139, 127, 217, 0.35);
+}
+
+.shape-icon.circle-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+}
+
+.shape-icon.capsule-pill {
+  width: 12px;
+  height: 6px;
+  border-radius: 3px;
+  border: 2px solid currentColor;
+}
+
+/* Grid Layout */
+.mood-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
   gap: 1.5rem;
-  padding: 2rem;
-  transition: all var(--transition-base);
+  width: 100%;
 }
 
-.stat-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-xl);
+.mood-stats-grid.shape-circle {
+  justify-items: center;
 }
 
-.stat-icon {
-  width: 64px;
-  height: 64px;
-  border-radius: var(--radius-lg);
+/* Base Widget */
+.mood-stat-widget {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  box-sizing: border-box;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+/* ── Shape 1: Circle (Default) ── */
+.mood-stat-widget.shape-circle {
+  width: 100%;
+  max-width: 215px;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  padding: 1.25rem 1rem;
+}
+
+/* ── Shape 2: Capsule ── */
+.mood-stat-widget.shape-capsule {
+  width: 100%;
+  padding: 1.75rem 1.5rem;
+  border-radius: 28px;
+  min-height: 180px;
+}
+
+/* Inner decorative ring for meditation orb look */
+.widget-inner-ring {
+  position: absolute;
+  inset: 6px;
+  border-radius: inherit;
+  border: 1px dashed rgba(255, 255, 255, 0.7);
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+/* Icon Pill */
+.widget-icon-pill {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
+  margin-bottom: 0.35rem;
+  transition: transform 0.3s ease;
+  z-index: 1;
 }
 
-.stat-content {
-  flex: 1;
-  min-width: 0;
+.mood-stat-widget:hover .widget-icon-pill {
+  transform: scale(1.12);
 }
 
-.stat-value {
-  font-size: 2.5rem;
-  font-weight: 700;
-  color: var(--navy);
+/* Stat Value: Bold, High Contrast */
+.widget-stat-value {
+  font-size: 2.35rem;
+  font-weight: 800;
   line-height: 1;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.25rem;
+  letter-spacing: -0.02em;
+  z-index: 1;
 }
 
-.stat-label {
-  font-size: 0.875rem;
-  color: var(--navy-light);
-  font-weight: 500;
-  margin-bottom: 0.5rem;
+/* Stat Label: Crystal Clear */
+.widget-stat-label {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.45rem;
+  z-index: 1;
 }
 
-.stat-badge {
-  display: inline-block;
+/* Stat Badge: Clean pill */
+.widget-stat-badge {
+  display: inline-flex;
+  align-items: center;
   padding: 0.25rem 0.75rem;
-  background: rgba(220, 214, 247, 0.2);
-  border-radius: var(--radius-full);
+  border-radius: 999px;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  z-index: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+/* ── 1. Lavender Palette (Average Mood) ── */
+.mood-widget-lavender {
+  background: linear-gradient(145deg, #FFFFFF 0%, #F5F3FF 55%, #EDE9FE 100%);
+  border: 1.5px solid rgba(167, 139, 250, 0.5);
+  box-shadow: 0 8px 24px rgba(139, 92, 246, 0.12), inset 0 2px 4px rgba(255, 255, 255, 0.95);
+}
+
+.mood-widget-lavender:hover {
+  box-shadow: 0 12px 32px rgba(139, 92, 246, 0.22), inset 0 2px 4px rgba(255, 255, 255, 0.95);
+  border-color: rgba(139, 92, 246, 0.75);
+}
+
+.mood-widget-lavender .widget-icon-pill {
+  background: rgba(139, 92, 246, 0.15);
+  color: #6D28D9;
+}
+
+.mood-widget-lavender .widget-stat-value {
+  color: #2E1065; /* Deep rich violet - ultra readable */
+}
+
+.mood-widget-lavender .widget-stat-label {
+  color: #5B21B6;
+}
+
+.mood-widget-lavender .widget-stat-badge {
+  background: rgba(139, 92, 246, 0.18);
+  color: #4C1D95;
+  border: 1px solid rgba(139, 92, 246, 0.25);
+}
+
+/* ── 2. Mint/Sage Palette (Total Entries) ── */
+.mood-widget-mint {
+  background: linear-gradient(145deg, #FFFFFF 0%, #F0FDF4 55%, #DCFCE7 100%);
+  border: 1.5px solid rgba(74, 222, 128, 0.5);
+  box-shadow: 0 8px 24px rgba(22, 163, 74, 0.1), inset 0 2px 4px rgba(255, 255, 255, 0.95);
+}
+
+.mood-widget-mint:hover {
+  box-shadow: 0 12px 32px rgba(22, 163, 74, 0.2), inset 0 2px 4px rgba(255, 255, 255, 0.95);
+  border-color: rgba(34, 197, 94, 0.75);
+}
+
+.mood-widget-mint .widget-icon-pill {
+  background: rgba(34, 197, 94, 0.15);
+  color: #15803D;
+}
+
+.mood-widget-mint .widget-stat-value {
+  color: #14532D; /* Deep forest green - ultra readable */
+}
+
+.mood-widget-mint .widget-stat-label {
+  color: #166534;
+}
+
+.mood-widget-mint .widget-stat-badge {
+  background: rgba(34, 197, 94, 0.18);
+  color: #14532D;
+  border: 1px solid rgba(34, 197, 94, 0.25);
+}
+
+/* ── 3. Peach/Coral Palette (Past Week) ── */
+.mood-widget-peach {
+  background: linear-gradient(145deg, #FFFFFF 0%, #FFF7ED 55%, #FFEDD5 100%);
+  border: 1.5px solid rgba(251, 146, 60, 0.5);
+  box-shadow: 0 8px 24px rgba(234, 88, 12, 0.1), inset 0 2px 4px rgba(255, 255, 255, 0.95);
+}
+
+.mood-widget-peach:hover {
+  box-shadow: 0 12px 32px rgba(234, 88, 12, 0.2), inset 0 2px 4px rgba(255, 255, 255, 0.95);
+  border-color: rgba(249, 115, 22, 0.75);
+}
+
+.mood-widget-peach .widget-icon-pill {
+  background: rgba(249, 115, 22, 0.15);
+  color: #C2410C;
+}
+
+.mood-widget-peach .widget-stat-value {
+  color: #7C2D12; /* Deep warm mahogany - ultra readable */
+}
+
+.mood-widget-peach .widget-stat-label {
+  color: #9A3412;
+}
+
+.mood-widget-peach .widget-stat-badge {
+  background: rgba(249, 115, 22, 0.18);
+  color: #7C2D12;
+  border: 1px solid rgba(249, 115, 22, 0.25);
+}
+
+/* ── 4. Golden Amber Palette (Day Streak) ── */
+.mood-widget-amber {
+  background: linear-gradient(145deg, #FFFFFF 0%, #FEFCE8 55%, #FEF08A 100%);
+  border: 1.5px solid rgba(250, 204, 21, 0.55);
+  box-shadow: 0 8px 24px rgba(202, 138, 4, 0.12), inset 0 2px 4px rgba(255, 255, 255, 0.95);
+}
+
+.mood-widget-amber:hover {
+  box-shadow: 0 12px 32px rgba(202, 138, 4, 0.22), inset 0 2px 4px rgba(255, 255, 255, 0.95);
+  border-color: rgba(234, 179, 8, 0.8);
+}
+
+.mood-widget-amber .widget-icon-pill {
+  background: rgba(234, 179, 8, 0.18);
+  color: #A16207;
+}
+
+.mood-widget-amber .widget-stat-value {
+  color: #713F12; /* Deep warm bronze - ultra readable */
+}
+
+.mood-widget-amber .widget-stat-label {
+  color: #854D0E;
+}
+
+.mood-widget-amber .widget-stat-badge {
+  background: rgba(234, 179, 8, 0.22);
+  color: #713F12;
+  border: 1px solid rgba(234, 179, 8, 0.3);
 }
 
 /* Mood Form Container */
@@ -381,14 +627,6 @@
     gap: 1rem;
   }
 
-  .stat-card {
-    padding: 1.5rem;
-  }
-
-  .stat-value {
-    font-size: 2rem;
-  }
-
   .form-title,
   .history-title {
     font-size: 1.5rem;
@@ -420,16 +658,6 @@
 
 @media (max-width: 480px) {
   .header-title-section {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1rem;
-  }
-
-  .mood-stats-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .stat-card {
     flex-direction: column;
     align-items: flex-start;
     gap: 1rem;
