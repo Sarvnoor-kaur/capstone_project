@@ -3,6 +3,9 @@ import axios from "../api/axiosClient";
 
 const AuthContext = createContext(null);
 
+const normalizeUserRole = (user) =>
+  user?.role === "counsellor" ? { ...user, role: "counselor" } : user;
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
     const token = localStorage.getItem("token");
@@ -11,7 +14,7 @@ export const AuthProvider = ({ children }) => {
     // Only use saved user if token exists
     if (token && savedUser) {
       try {
-        return JSON.parse(savedUser);
+        return normalizeUserRole(JSON.parse(savedUser));
       } catch {
         return null;
       }
@@ -33,8 +36,9 @@ export const AuthProvider = ({ children }) => {
     axios
       .get("/auth/me")
       .then((res) => {
-        setUser(res.data);
-        localStorage.setItem("user", JSON.stringify(res.data));
+        const authenticatedUser = normalizeUserRole(res.data);
+        setUser(authenticatedUser);
+        localStorage.setItem("user", JSON.stringify(authenticatedUser));
       })
       .catch(() => {
         // Token invalid - clear everything
@@ -46,25 +50,15 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const login = (token, userData) => {
+    const authenticatedUser = normalizeUserRole(userData);
     localStorage.setItem("token", token);
-    localStorage.setItem("user", JSON.stringify(userData));
-    setUser(userData);
+    localStorage.setItem("user", JSON.stringify(authenticatedUser));
+    setUser(authenticatedUser);
   };
 
   const logout = () => {
-    // Clear authentication data
     localStorage.removeItem("token");
     localStorage.removeItem("user");
-
-    // IMPORTANT: Clear user-specific AI chat data for privacy
-    // This prevents chat history from being accessible after logout
-    const allKeys = Object.keys(localStorage);
-    allKeys.forEach(key => {
-      if (key.startsWith("aiChatMessages_")) {
-        localStorage.removeItem(key);
-      }
-    });
-
     setUser(null);
   };
 

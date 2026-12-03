@@ -8,6 +8,7 @@ import {
   FiCheckCircle,
 } from "react-icons/fi";
 import SupportRequestForm from "../components/SupportRequestForm";
+import { formatAppointmentSlot } from "../utils/formatAppointmentSlot";
 
 const SupportPage = () => {
   const { user } = useAuth();
@@ -116,6 +117,15 @@ const SupportPage = () => {
                     }}
                   >
                     <span>Preferred Mode: {request.preferredMode}</span>
+                    {request.appointmentSlot && (
+                      <span>
+                        Session:{" "}
+                        {formatAppointmentSlot(
+                          request.appointmentSlot,
+                          request.appointmentTimezoneOffset
+                        )}
+                      </span>
+                    )}
                     <span>
                       Submitted:{" "}
                       {new Date(request.createdAt).toLocaleDateString()}

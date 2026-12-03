@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -8,7 +8,6 @@ import {
   TrendingUp, Calendar, Target, Zap, PieChart as PieIcon,
   Activity, BarChart2,
 } from "lucide-react";
-import axios from "../../api/axiosClient";
 import MoodDistributionChart from "../MoodDistributionChart";
 import MoodRadarChart from "../MoodRadarChart";
 import "./MoodAnalytics.css";
@@ -48,78 +47,50 @@ const parseMoodValue = (val) => {
   return map[str] || 3;
 };
 
-const MoodAnalytics = () => {
-  const [moodData, setMoodData] = useState([]);
-  const [rawEntries, setRawEntries] = useState([]);
-  const [activeChart, setActiveChart] = useState("trend");
+const processMoodData = (moods, now) => {
+  if (!moods.length) return [];
+  const last7Days = [];
+  for (let i = 6; i >= 0; i--) {
+    const date = new Date(now);
+    date.setDate(date.getDate() - i);
+    const dayStr = date.toLocaleDateString("en-US", { weekday: "short" });
+    const dateStr = date.toISOString().split("T")[0];
+    const dayMoods = moods.filter((mood) => {
+      const rawDate = mood.createdAt || mood.date;
+      if (!rawDate) return false;
+      const parsedDate = new Date(rawDate);
+      if (isNaN(parsedDate.getTime())) return false;
+      return parsedDate.toISOString().split("T")[0] === dateStr;
+    });
 
-  useEffect(() => {
-    let isMounted = true;
-    const fetchMoods = async () => {
-      try {
-        const response = await axios.get("/mood");
-        const moods = response.data || [];
-        if (isMounted) {
-          // Always use real data, even if empty
-          setRawEntries(moods);
-          processMoodData(moods);
-        }
-      } catch (err) {
-        console.warn("Failed to fetch mood analytics:", err);
-        if (isMounted) {
-          // On error, show empty state, not fake data
-          setRawEntries([]);
-          setMoodData([]);
-        }
-      }
-    };
-    fetchMoods();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  const processMoodData = (moods) => {
-    if (!moods || !moods.length) {
-      // No data - set empty arrays
-      setMoodData([]);
-      return;
-    }
-
-    const last7Days = [];
-    for (let i = 6; i >= 0; i--) {
-      const date = new Date();
-      date.setDate(date.getDate() - i);
-      const dayStr = date.toLocaleDateString("en-US", { weekday: "short" });
-      const dateStr = date.toISOString().split("T")[0];
-
-      const dayMoods = moods.filter((m) => {
-        const rawDate = m.createdAt || m.date;
-        if (!rawDate) return false;
-        const parsedDate = new Date(rawDate);
-        if (isNaN(parsedDate.getTime())) return false;
-        return parsedDate.toISOString().split("T")[0] === dateStr;
-      });
-
-      const avgScore =
-        dayMoods.length > 0
-          ? dayMoods.reduce((sum, m) => {
-            const val = m.score || parseMoodValue(m.mood);
-            return sum + val;
+    const avgScore =
+      dayMoods.length > 0
+        ? dayMoods.reduce((sum, mood) => {
+            const value = mood.score || parseMoodValue(mood.mood);
+            return sum + value;
           }, 0) / dayMoods.length
-          : null;
+        : null;
 
-      last7Days.push({
-        day: dayStr,
-        score: avgScore ? parseFloat(avgScore.toFixed(1)) : null,
-        entries: dayMoods.length,
-      });
-    }
+    last7Days.push({
+      day: dayStr,
+      score: avgScore ? parseFloat(avgScore.toFixed(1)) : null,
+      entries: dayMoods.length,
+    });
+  }
+  return last7Days;
+};
 
-    setMoodData(last7Days);
-  };
+const MoodAnalytics = ({ moods = [], loading = false, error = "" }) => {
+  const [activeChart, setActiveChart] = useState("trend");
+  const [today] = useState(() => new Date());
+  const moodData = useMemo(() => processMoodData(moods, today), [moods, today]);
+  const rawEntries = moods;
 
   const getWeeklyStats = () => {
+    if (!moodData.length) {
+      return { avg: "0", highest: "0", entries: 0, trend: "neutral" };
+    }
+
     const validDays = moodData.filter((d) => d.score !== null);
     if (!validDays.length)
       return { avg: "0", highest: "0", entries: 0, trend: "neutral" };
@@ -175,7 +146,9 @@ const MoodAnalytics = () => {
           </div>
           <div>
             <p className="stat-card-label">Weekly Average</p>
-            <p className="stat-card-value">{stats.avg}/5</p>
+            <p className="stat-card-value">
+              {stats.entries ? `${stats.avg}/5` : "No data"}
+            </p>
           </div>
         </div>
 
@@ -185,7 +158,9 @@ const MoodAnalytics = () => {
           </div>
           <div>
             <p className="stat-card-label">Highest Score</p>
-            <p className="stat-card-value">{stats.highest}/5</p>
+            <p className="stat-card-value">
+              {stats.entries ? `${stats.highest}/5` : "No data"}
+            </p>
           </div>
         </div>
 
@@ -194,7 +169,7 @@ const MoodAnalytics = () => {
             <Calendar size={20} />
           </div>
           <div>
-            <p className="stat-card-label">Total Entries</p>
+            <p className="stat-card-label">Check-ins This Week</p>
             <p className="stat-card-value">{stats.entries}</p>
           </div>
         </div>
@@ -206,7 +181,9 @@ const MoodAnalytics = () => {
           <div>
             <p className="stat-card-label">Trend</p>
             <p className="stat-card-value trend-value">
-              {stats.trend === "up"
+              {stats.entries === 0
+                ? "No data"
+                : stats.trend === "up"
                 ? "📈 Improving"
                 : stats.trend === "down"
                   ? "📉 Dip"
@@ -243,7 +220,19 @@ const MoodAnalytics = () => {
 
       {/* Chart Canvas Area */}
       <div className="chart-container">
-        {activeChart === "trend" && (
+        {loading ? (
+          <div className="analytics-empty-state">
+            Loading your mood trends...
+          </div>
+        ) : error && moods.length === 0 ? (
+          <div className="analytics-empty-state" role="alert">
+            Mood trends are unavailable right now.
+          </div>
+        ) : stats.entries === 0 ? (
+          <div className="analytics-empty-state">
+            Your mood trends will appear after your first check-in.
+          </div>
+        ) : activeChart === "trend" ? (
           <div className="chart-canvas-wrapper" style={{ width: "100%", height: "340px", minWidth: 0 }}>
             <ResponsiveContainer width="100%" height={340} minWidth={0} minHeight={260} initialDimension={{ width: 600, height: 340 }}>
               <AreaChart
@@ -300,9 +289,7 @@ const MoodAnalytics = () => {
               </AreaChart>
             </ResponsiveContainer>
           </div>
-        )}
-
-        {activeChart === "bar" && (
+        ) : activeChart === "bar" ? (
           <div className="chart-canvas-wrapper" style={{ width: "100%", height: "340px", minWidth: 0 }}>
             <ResponsiveContainer width="100%" height={340} minWidth={0} minHeight={260} initialDimension={{ width: 600, height: 340 }}>
               <BarChart
@@ -331,20 +318,22 @@ const MoodAnalytics = () => {
               </BarChart>
             </ResponsiveContainer>
           </div>
-        )}
-
-        {activeChart === "breakdown" && (
+        ) : (
           <div className="breakdown-grid-wrapper">
             <div className="breakdown-card">
               <h4 className="breakdown-card-title">Mood Distribution</h4>
-              <p className="breakdown-card-subtitle">Overall emotional frequency</p>
+              <p className="breakdown-card-subtitle">
+                Recent mood distribution (up to 14 check-ins)
+              </p>
               <div style={{ width: "100%", height: "320px", minWidth: 0 }}>
                 <MoodDistributionChart entries={rawEntries} />
               </div>
             </div>
             <div className="breakdown-card">
               <h4 className="breakdown-card-title">360° Mood Balance Radar</h4>
-              <p className="breakdown-card-subtitle">Harmony across states</p>
+              <p className="breakdown-card-subtitle">
+                Balance across recent check-ins
+              </p>
               <div style={{ width: "100%", height: "320px", minWidth: 0 }}>
                 <MoodRadarChart entries={rawEntries} />
               </div>

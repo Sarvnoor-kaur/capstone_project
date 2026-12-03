@@ -36,6 +36,68 @@ describe("AIChatPage Component - NOPE Edge Cross-Layer Integration", () => {
     ).toBeInTheDocument();
   });
 
+  it("loads only the current student's saved chat history", () => {
+    localStorage.setItem(
+      "aiChatMessages_user-test-1",
+      JSON.stringify([
+        {
+          role: "user",
+          content: "My private message",
+          timestamp: new Date().toISOString(),
+        },
+      ])
+    );
+    localStorage.setItem(
+      "aiChatMessages_another-student",
+      JSON.stringify([
+        {
+          role: "user",
+          content: "Another student's private message",
+          timestamp: new Date().toISOString(),
+        },
+      ])
+    );
+
+    render(
+      <MemoryRouter>
+        <AIChatPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText("My private message")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Another student's private message")
+    ).not.toBeInTheDocument();
+  });
+
+  it("deletes the current student's saved history only after confirmation", () => {
+    const savedHistory = JSON.stringify([
+      {
+        role: "user",
+        content: "Keep until I choose to delete it",
+        timestamp: new Date().toISOString(),
+      },
+    ]);
+    localStorage.setItem("aiChatMessages_user-test-1", savedHistory);
+    localStorage.setItem("aiChatMessages_another-student", savedHistory);
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+
+    render(
+      <MemoryRouter>
+        <AIChatPage />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Delete Chat/i }));
+    expect(localStorage.getItem("aiChatMessages_user-test-1")).toBe(savedHistory);
+
+    confirmSpy.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: /Delete Chat/i }));
+    expect(localStorage.getItem("aiChatMessages_user-test-1")).toBeNull();
+    expect(localStorage.getItem("aiChatMessages_another-student")).toBe(savedHistory);
+    confirmSpy.mockRestore();
+  });
+
   it("handles successful no-risk result (riskDetected: false)", async () => {
     axios.post.mockResolvedValueOnce({
       data: {

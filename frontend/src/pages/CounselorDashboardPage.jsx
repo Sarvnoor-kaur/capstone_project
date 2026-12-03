@@ -7,16 +7,26 @@ import {
   FiFilter,
   FiTrash2,
   FiEdit,
+  FiRefreshCw,
 } from "react-icons/fi";
 import ResourceForm from "../components/ResourceForm";
+import { formatAppointmentSlot } from "../utils/formatAppointmentSlot";
+
+const moodLabels = ["", "Very Sad", "Sad", "Okay", "Happy", "Very Happy"];
 
 const CounselorDashboardPage = () => {
   const { user } = useAuth();
   const [requests, setRequests] = useState([]);
   const [resources, setResources] = useState([]);
+  const [students, setStudents] = useState([]);
   const [filterStatus, setFilterStatus] = useState("open");
   const [loading, setLoading] = useState(true);
+  const [studentsLoading, setStudentsLoading] = useState(false);
+  const [studentsError, setStudentsError] = useState("");
   const [activeTab, setActiveTab] = useState("requests");
+  const [studentHistory, setStudentHistory] = useState(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
 
   const fetchRequests = async () => {
     try {
@@ -36,10 +46,27 @@ const CounselorDashboardPage = () => {
     }
   };
 
+  const fetchStudents = async () => {
+    setStudentsLoading(true);
+    setStudentsError("");
+    try {
+      const response = await axios.get("/students/counselor");
+      setStudents(Array.isArray(response.data) ? response.data : []);
+    } catch (err) {
+      console.error("Failed to fetch student status", err);
+      setStudentsError(
+        err.response?.data?.message || "Failed to fetch students."
+      );
+    } finally {
+      setStudentsLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (user) {
       fetchRequests();
       fetchResources();
+      fetchStudents();
       setLoading(false);
     }
   }, [user]);
@@ -67,6 +94,36 @@ const CounselorDashboardPage = () => {
 
   const handleResourceSubmit = () => {
     fetchResources();
+  };
+
+  const handleStudentHistory = async (student) => {
+    if (studentHistory?.student?._id === student._id) {
+      setStudentHistory(null);
+      return;
+    }
+
+    setStudentHistory(null);
+    setHistoryLoading(true);
+    setHistoryError("");
+    try {
+      const response = await axios.get(
+        `/students/counselor/${student._id}/moods`
+      );
+      setStudentHistory(response.data);
+    } catch (err) {
+      console.error("Failed to fetch shared student mood history", err);
+      setHistoryError(
+        err.response?.data?.message || "Failed to fetch mood history."
+      );
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const refreshStudents = () => {
+    setStudentHistory(null);
+    setHistoryError("");
+    fetchStudents();
   };
 
   const handleResourceDelete = async (resourceId) => {
@@ -147,6 +204,34 @@ const CounselorDashboardPage = () => {
           }}
         >
           <FiBookOpen /> Manage Resources
+        </button>
+        <button
+          onClick={() => {
+            setActiveTab("students");
+            refreshStudents();
+          }}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.5rem",
+            padding: "0.75rem 1.5rem",
+            background: "none",
+            border: "none",
+            borderBottom:
+              activeTab === "students"
+                ? "3px solid var(--primary-600)"
+                : "3px solid transparent",
+            color:
+              activeTab === "students"
+                ? "var(--primary-600)"
+                : "var(--text-secondary)",
+            cursor: "pointer",
+            fontWeight: "600",
+            fontSize: "0.875rem",
+            transition: "all 0.2s",
+          }}
+        >
+          <FiUsers /> Students
         </button>
       </div>
 
@@ -271,6 +356,15 @@ const CounselorDashboardPage = () => {
                         Preferred Mode:{" "}
                         {request.preferredMode.replace("_", " ")}
                       </span>
+                      {request.appointmentSlot && (
+                        <span>
+                          Session:{" "}
+                          {formatAppointmentSlot(
+                            request.appointmentSlot,
+                            request.appointmentTimezoneOffset
+                          )}
+                        </span>
+                      )}
                       <span>
                         Submitted:{" "}
                         {new Date(request.createdAt).toLocaleString()}
@@ -296,7 +390,7 @@ const CounselorDashboardPage = () => {
             )}
           </div>
         </div>
-      ) : (
+      ) : activeTab === "resources" ? (
         <div className="grid grid-cols-1" style={{ gap: "1.5rem" }}>
           <div className="card">
             <div className="card-header">
@@ -373,6 +467,143 @@ const CounselorDashboardPage = () => {
               </div>
             )}
           </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1" style={{ gap: "1.5rem" }}>
+          <div className="card">
+            <div className="card-header">
+              <div>
+                <h3 className="card-title">
+                  <FiUsers /> Student wellbeing status
+                </h3>
+                <p className="card-subtitle">{students.length} students</p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={refreshStudents}
+                disabled={studentsLoading}
+              >
+                <FiRefreshCw /> Refresh status
+              </button>
+            </div>
+            <p className="body-sm text-muted" style={{ marginBottom: "1rem" }}>
+              Mood details are available only when a student enables sharing in
+              their profile (or has active sharing consent) and marks individual
+              check-ins to share. Refresh after a student changes their sharing
+              settings.
+            </p>
+            {studentsError && (
+              <div className="alert alert-error" role="alert">
+                {studentsError}
+              </div>
+            )}
+            {studentsLoading ? (
+              <div className="text-center" style={{ padding: "2rem" }}>
+                <div className="loading-spinner" style={{ margin: "0 auto" }} />
+              </div>
+            ) : students.length > 0 ? (
+              <div className="support-requests">
+                {students.map((student) => {
+                  const latestMood = student.latestSharedMood;
+                  return (
+                    <div key={student._id} className="support-request-item">
+                      <div className="support-request-header">
+                        <div>
+                          <h3 className="support-request-title">
+                            {student.name}
+                          </h3>
+                          <p className="support-request-meta">
+                            {student.email}
+                          </p>
+                        </div>
+                        <span
+                          className={`badge badge-${
+                            student.isActive ? "success" : "warning"
+                          }`}
+                        >
+                          {student.isActive ? "Active" : "Inactive"}
+                        </span>
+                      </div>
+                      <p className="support-request-description">
+                        <strong>Latest shared mood:</strong>{" "}
+                        {!student.canViewMood
+                          ? "Private"
+                          : latestMood
+                            ? `${moodLabels[latestMood.mood]} · ${new Date(latestMood.date).toLocaleDateString()}`
+                            : "No shared check-ins"}
+                      </p>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => handleStudentHistory(student)}
+                        disabled={historyLoading}
+                      >
+                        {studentHistory?.student?._id === student._id
+                          ? "Hide mood history"
+                          : "View mood history"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              !studentsError && (
+                <p className="body-sm text-muted">No students found.</p>
+              )
+            )}
+          </div>
+
+          {historyError && (
+            <div className="alert alert-error" role="alert">
+              {historyError}
+            </div>
+          )}
+          {historyLoading && (
+            <div className="card text-center" style={{ padding: "2rem" }}>
+              <div className="loading-spinner" style={{ margin: "0 auto" }} />
+            </div>
+          )}
+          {studentHistory && (
+            <div className="card">
+              <div className="card-header">
+                <h3 className="card-title">
+                  Mood history: {studentHistory.student.name}
+                </h3>
+              </div>
+              {studentHistory.canViewMood ? (
+                studentHistory.entries.length > 0 ? (
+                  <div className="support-requests">
+                    {studentHistory.entries.map((entry) => (
+                      <div key={entry._id} className="support-request-item">
+                        <p>
+                          <strong>
+                            {moodLabels[entry.mood]}
+                          </strong>
+                          {" · "}
+                          {new Date(entry.date).toLocaleString()}
+                        </p>
+                        {entry.note && (
+                          <p className="support-request-description">
+                            {entry.note}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="body-sm text-muted">
+                    This student has not marked any check-ins to share.
+                  </p>
+                )
+              ) : (
+                <p className="body-sm text-muted">
+                  This student has not enabled counselor access to their mood
+                  data.
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
     </>

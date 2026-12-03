@@ -13,6 +13,14 @@ const supportRequestSchema = new mongoose.Schema(
       enum: ["email", "call", "in_person"],
       default: "email",
     },
+    appointmentSlot: {
+      type: String,
+    },
+    appointmentTimezoneOffset: {
+      type: Number,
+      min: -840,
+      max: 840,
+    },
     description: { type: String, required: true },
     status: {
       type: String,
@@ -22,6 +30,17 @@ const supportRequestSchema = new mongoose.Schema(
     counselorNote: String,
   },
   { timestamps: true }
+);
+
+supportRequestSchema.index(
+  { appointmentSlot: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      preferredMode: "in_person",
+      appointmentSlot: { $type: "string" },
+    },
+  }
 );
 
 export default mongoose.model("SupportRequest", supportRequestSchema);

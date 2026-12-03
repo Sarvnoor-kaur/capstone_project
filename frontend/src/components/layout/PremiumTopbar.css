@@ -95,43 +95,6 @@
   gap: var(--spacing-md);
 }
 
-.topbar-icon-btn {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
-  border: none;
-  background: var(--premium-cream);
-  color: var(--premium-navy);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.topbar-icon-btn:hover {
-  background: var(--premium-lavender-light);
-  transform: translateY(-2px);
-}
-
-.notification-badge {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 18px;
-  height: 18px;
-  background: var(--premium-purple);
-  color: white;
-  border-radius: 50%;
-  font-size: 0.625rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid white;
-}
-
 /* Profile Section */
 .topbar-profile {
   position: relative;
@@ -307,11 +270,6 @@
 }
 
 @media (max-width: 480px) {
-  .topbar-icon-btn {
-    width: 40px;
-    height: 40px;
-  }
-
   .profile-avatar {
     width: 32px;
     height: 32px;

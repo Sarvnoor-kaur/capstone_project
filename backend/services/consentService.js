@@ -1,4 +1,5 @@
 import Consent from "../models/Consent.js";
+import { removeLegacyConsentStudentIndex } from "./consentIndexMigration.js";
 
 /**
  * Consent Service
@@ -45,6 +46,26 @@ export const CONSENT_DEFINITIONS = {
     required: false,
     version: "1.0",
   },
+};
+
+let legacyIndexMigration;
+
+const ensureCurrentConsentIndexes = () => {
+  if (!legacyIndexMigration) {
+    legacyIndexMigration = removeLegacyConsentStudentIndex(Consent.collection)
+      .then((removedIndex) => {
+        if (removedIndex) {
+          console.warn(
+            `Removed obsolete unique MongoDB index "${removedIndex}" from consents`
+          );
+        }
+      })
+      .catch((error) => {
+        legacyIndexMigration = null;
+        throw error;
+      });
+  }
+  return legacyIndexMigration;
 };
 
 // Get all consent definitions
@@ -112,6 +133,8 @@ export const acceptConsent = async (userId, consentType, metadata = {}) => {
     if (!definition) {
       throw new Error("Invalid consent type");
     }
+
+    await ensureCurrentConsentIndexes();
 
     // Create new consent record
     const consent = await Consent.create({

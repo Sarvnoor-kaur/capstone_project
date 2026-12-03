@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Sparkles, ArrowRight, Wind, Brain, Heart, Sun,
-  TrendingUp, Smile, Calendar, BookHeart,
+  Calendar, BookHeart, Smile,
 } from "lucide-react";
 import "./WelcomeHero.css";
 
@@ -14,7 +14,13 @@ const QUOTES = [
   { text: "Rest is not a reward. It is a necessity.", emoji: "🌙" },
 ];
 
-const WelcomeHero = ({ userName = "Friend" }) => {
+const WelcomeHero = ({
+  userName = "Friend",
+  weeklyStats,
+  todayMood,
+  statsLoading = false,
+  statsError = false,
+}) => {
   const navigate = useNavigate();
 
   const getGreeting = () => {
@@ -42,10 +48,31 @@ const WelcomeHero = ({ userName = "Friend" }) => {
     { label: "AI Chat",    icon: Brain,  route: "/ai-chat",    color: "purple"   },
   ];
 
-  /* floating stat pills */
+  const moodLabels = ["", "Very Sad", "Sad", "Okay", "Happy", "Very Happy"];
   const stats = [
-    { icon: "🔥", label: "7-day streak", sub: "Keep it up!" },
-    { icon: "😊", label: "Mood today",   sub: "Feeling good" },
+    {
+      icon: "🔥",
+      label:
+        !statsLoading && !statsError
+          ? `${weeklyStats?.currentStreak ?? 0}-day streak`
+          : "Current streak",
+      sub: statsLoading
+        ? "Loading your check-ins"
+        : statsError
+          ? "Check-ins unavailable"
+        : weeklyStats?.currentStreak
+          ? "Keep building your routine"
+          : "Start with a check-in today",
+    },
+    {
+      icon: "😊",
+      label: "Mood today",
+      sub: statsLoading
+        ? "Loading..."
+        : statsError
+          ? "Check-ins unavailable"
+        : moodLabels[todayMood] || "No check-in yet",
+    },
   ];
 
   return (

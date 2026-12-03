@@ -1,21 +1,77 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import axios from "../api/axiosClient";
 
+const getLocalDate = () => {
+  const date = new Date();
+  const offset = date.getTimezoneOffset() * 60 * 1000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 10);
+};
+
 const SupportRequestForm = ({ onRequestSubmit }) => {
+  const [timezoneOffset] = useState(() => new Date().getTimezoneOffset());
   const [formData, setFormData] = useState({
     topic: "",
     preferredMode: "email",
     description: "",
+    appointmentSlot: "",
   });
+  const [appointmentDate, setAppointmentDate] = useState(getLocalDate());
+  const [availableSlots, setAvailableSlots] = useState([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsError, setSlotsError] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (formData.preferredMode !== "in_person" || !appointmentDate) {
+      setAvailableSlots([]);
+      setSlotsError("");
+      setSlotsLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+    setSlotsLoading(true);
+    setSlotsError("");
+    axios
+      .get(
+        `/support/slots?date=${encodeURIComponent(appointmentDate)}&timezoneOffset=${timezoneOffset}`
+      )
+      .then((response) => {
+        if (active) {
+          setAvailableSlots(
+            Array.isArray(response.data.slots) ? response.data.slots : []
+          );
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setSlotsError(
+            err.response?.data?.message || "Could not load appointment slots."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setSlotsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [appointmentDate, formData.preferredMode]);
+
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
+    const { name, value } = e.target;
+    if (name === "preferredMode") {
+      setFormData((previous) => ({
+        ...previous,
+        preferredMode: value,
+        appointmentSlot: "",
+      }));
+      return;
+    }
+    setFormData((previous) => ({ ...previous, [name]: value }));
   };
 
   const handleSubmit = async (e) => {
@@ -25,12 +81,23 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
     setSuccess(false);
 
     try {
-      await axios.post("/support", formData);
+      await axios.post("/support", {
+        topic: formData.topic,
+        preferredMode: formData.preferredMode,
+        description: formData.description,
+        ...(formData.preferredMode === "in_person"
+          ? {
+              appointmentSlot: formData.appointmentSlot,
+              timezoneOffset,
+            }
+          : {}),
+      });
       setSuccess(true);
       setFormData({
         topic: "",
         preferredMode: "email",
         description: "",
+        appointmentSlot: "",
       });
 
       if (onRequestSubmit) {
@@ -92,6 +159,74 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
         </select>
       </div>
 
+      {formData.preferredMode === "in_person" && (
+        <>
+          <div className="form-group">
+            <label htmlFor="appointmentDate" className="form-label">
+              Session date
+            </label>
+            <input
+              id="appointmentDate"
+              type="date"
+              value={appointmentDate}
+              min={getLocalDate()}
+              onChange={(event) => {
+                setAppointmentDate(event.target.value);
+                setFormData((previous) => ({
+                  ...previous,
+                  appointmentSlot: "",
+                }));
+              }}
+              className="form-input"
+              required
+            />
+            <p className="body-sm text-muted">
+              Weekday sessions are available from 9:00 a.m. to 5:00 p.m. for
+              the next 30 days.
+            </p>
+          </div>
+          <div className="form-group">
+            <label htmlFor="appointmentSlot" className="form-label">
+              Available 30-minute session slot
+            </label>
+            <select
+              id="appointmentSlot"
+              name="appointmentSlot"
+              value={formData.appointmentSlot}
+              onChange={handleChange}
+              className="form-select"
+              required
+              disabled={slotsLoading || availableSlots.length === 0}
+            >
+              <option value="">
+                {slotsLoading ? "Loading available slots..." : "Select a slot"}
+              </option>
+              {availableSlots.map((slot) => (
+                <option key={slot} value={slot}>
+                  {new Date(slot).toLocaleTimeString([], {
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </option>
+              ))}
+            </select>
+            <p className="body-sm text-muted">
+              Times are shown in your local timezone.
+            </p>
+            {slotsError ? (
+              <p className="text-error" role="alert">{slotsError}</p>
+            ) : (
+              !slotsLoading &&
+              availableSlots.length === 0 && (
+                <p className="body-sm text-muted">
+                  No slots are available on this date. Choose another weekday.
+                </p>
+              )
+            )}
+          </div>
+        </>
+      )}
+
       <div className="form-group">
         <label htmlFor="description" className="form-label">
           Description
@@ -107,7 +242,15 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
         />
       </div>
 
-      <button type="submit" className="btn btn-primary" disabled={loading}>
+      <button
+        type="submit"
+        className="btn btn-primary"
+        disabled={
+          loading ||
+          slotsLoading ||
+          (formData.preferredMode === "in_person" && !formData.appointmentSlot)
+        }
+      >
         {loading ? "Submitting..." : "Submit Request"}
       </button>
     </form>

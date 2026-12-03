@@ -90,10 +90,10 @@ const WellnessCarousel = () => {
         <div>
           <h2 className="carousel-title">Explore Wellness Activities</h2>
           <p className="carousel-subtitle">
-            Discover personalized activities to support your mental well-being
+            Browse wellness topics and find practices that work for you
           </p>
         </div>
-        <button className="view-all-btn">
+        <button className="view-all-btn" onClick={() => navigate("/resources")}>
           <span>View All</span>
           <ChevronRight size={20} />
         </button>

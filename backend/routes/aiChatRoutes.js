@@ -1,9 +1,10 @@
 import express from "express";
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import { protect } from "../middleware/authMiddleware.js";
+import { protect, requireRole } from "../middleware/authMiddleware.js";
 import { aiServiceClient } from "../services/aiServiceClient.js";
 
 const router = express.Router();
+router.use(protect, requireRole(["student"]));
 
 const SYSTEM_PROMPT = `You are a compassionate mental health support AI assistant for students in higher education. Your role is to provide:
 
@@ -45,7 +46,7 @@ function getFallbackReply(safetyAssessment) {
  * Evaluates student message via NOPE Edge on Python AI server,
  * then generates empathetic guidance while attaching structured safety assessment.
  */
-router.post("/", protect, async (req, res) => {
+router.post("/", async (req, res) => {
   try {
     const { message, conversationHistory = [] } = req.body;
 
@@ -116,7 +117,7 @@ router.post("/", protect, async (req, res) => {
 /**
  * Dedicated endpoint for evaluating message safety risk without generating full chat reply.
  */
-router.post("/safety-check", protect, async (req, res) => {
+router.post("/safety-check", async (req, res) => {
   try {
     const { message } = req.body;
 

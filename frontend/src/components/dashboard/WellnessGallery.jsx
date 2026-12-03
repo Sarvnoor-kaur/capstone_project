@@ -2,8 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  X, Heart, Eye, Sparkles, Wind, Maximize2, Check,
-  Compass, Bookmark,
+  X, Sparkles, Wind, Maximize2,
 } from "lucide-react";
 import "./WellnessGallery.css";
 
@@ -18,7 +17,6 @@ const GALLERY_ITEMS = [
     src: "https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=900&q=85",
     alt: "Meditating peacefully facing morning mountain mist",
     featured: true,
-    likes: 42,
   },
   {
     id: 2,
@@ -30,7 +28,6 @@ const GALLERY_ITEMS = [
     src: "https://images.unsplash.com/photo-1448375240586-882707db888b?w=700&q=85",
     alt: "Sunlight streaming through tall green forest pines",
     featured: false,
-    likes: 29,
   },
   {
     id: 3,
@@ -42,7 +39,6 @@ const GALLERY_ITEMS = [
     src: "https://images.unsplash.com/photo-1517842645767-c639042777db?w=700&q=85",
     alt: "Open journal notebook with warm tea and sunlight",
     featured: false,
-    likes: 38,
   },
   {
     id: 4,
@@ -54,7 +50,6 @@ const GALLERY_ITEMS = [
     src: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=700&q=85",
     alt: "Crystal clear turquoise ocean waves washing over soft sand",
     featured: false,
-    likes: 56,
   },
   {
     id: 5,
@@ -66,7 +61,6 @@ const GALLERY_ITEMS = [
     src: "https://images.unsplash.com/photo-1499209974431-9dddcece7f88?w=700&q=85",
     alt: "Golden sunset light bathing peaceful mountain horizon",
     featured: false,
-    likes: 31,
   },
   {
     id: 6,
@@ -78,7 +72,6 @@ const GALLERY_ITEMS = [
     src: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=700&q=85",
     alt: "Cozy serene bedroom with ambient candlelight and lavender",
     featured: false,
-    likes: 47,
   },
 ];
 
@@ -94,28 +87,10 @@ const WellnessGallery = () => {
   const navigate = useNavigate();
   const [activeCategory, setActiveCategory] = useState("All");
   const [selectedImage, setSelectedImage] = useState(null);
-  const [likedMap, setLikedMap] = useState({});
-  const [savedMap, setSavedMap] = useState({});
 
   const filteredItems = activeCategory === "All"
     ? GALLERY_ITEMS
     : GALLERY_ITEMS.filter((item) => item.category === activeCategory);
-
-  const toggleLike = (e, id) => {
-    e.stopPropagation();
-    setLikedMap((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
-  };
-
-  const toggleSave = (e, id) => {
-    e.stopPropagation();
-    setSavedMap((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
-  };
 
   return (
     <section id="gallery-section" className="wellness-gallery-section" data-section="gallery-section">
@@ -158,10 +133,6 @@ const WellnessGallery = () => {
       {/* ── Structured Editorial Grid ── */}
       <div className="gallery-grid-layout">
         {filteredItems.map((item, index) => {
-          const isLiked = !!likedMap[item.id];
-          const isSaved = !!savedMap[item.id];
-          const currentLikes = item.likes + (isLiked ? 1 : 0);
-
           return (
             <motion.article
               key={item.id}
@@ -190,25 +161,6 @@ const WellnessGallery = () => {
                     <span>{item.category}</span>
                   </span>
 
-                  <div className="card-actions-group">
-                    <button
-                      className={`card-icon-btn ${isSaved ? "saved" : ""}`}
-                      onClick={(e) => toggleSave(e, item.id)}
-                      aria-label="Save to favorites"
-                      title={isSaved ? "Saved" : "Save"}
-                    >
-                      <Bookmark size={15} fill={isSaved ? "currentColor" : "none"} />
-                    </button>
-                    <button
-                      className={`card-icon-btn ${isLiked ? "liked" : ""}`}
-                      onClick={(e) => toggleLike(e, item.id)}
-                      aria-label="Like"
-                      title={isLiked ? "Liked" : "Like"}
-                    >
-                      <Heart size={15} fill={isLiked ? "currentColor" : "none"} />
-                      <span className="like-counter">{currentLikes}</span>
-                    </button>
-                  </div>
                 </div>
 
                 {/* Bottom Permanent Content */}
@@ -297,13 +249,6 @@ const WellnessGallery = () => {
                     <span>Practice Breathing With This Visual</span>
                   </button>
 
-                  <button
-                    className={`lightbox-action-secondary ${likedMap[selectedImage.id] ? "active" : ""}`}
-                    onClick={(e) => toggleLike(e, selectedImage.id)}
-                  >
-                    <Heart size={16} fill={likedMap[selectedImage.id] ? "currentColor" : "none"} />
-                    <span>{likedMap[selectedImage.id] ? "Liked" : "Like This Space"}</span>
-                  </button>
                 </div>
               </div>
             </motion.div>

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   Home,
@@ -38,18 +37,18 @@ const PremiumSidebar = ({ isOpen, toggleSidebar, userRole = "student" }) => {
 
   const counselorMenuItems = [
     { path: "/admin", label: "Counselor Hub", icon: Users, badge: null },
-    { path: "/dashboard", label: "Wellness Home", icon: Home, badge: null },
     { path: "/resources", label: "Resources", icon: BookOpen, badge: null },
-    { path: "/support", label: "Support Queue", icon: MessageSquare, badge: null },
   ];
 
-  const menuItems = userRole === "counselor" ? counselorMenuItems : studentMenuItems;
+  const menuItems =
+    userRole === "counselor" ? counselorMenuItems : studentMenuItems;
 
-  const settingsItems = [
-    { path: "/profile", label: "My Profile", icon: User },
-    { path: "/consent", label: "Consent", icon: Shield },
-    { path: "/privacy", label: "Privacy", icon: Lock },
-  ];
+  const availableSettingsItems =
+    userRole === "counselor"
+      ? []
+      : [{ path: "/profile", label: "My Profile", icon: User },
+        { path: "/consent", label: "Consent", icon: Shield },
+        { path: "/privacy", label: "Privacy", icon: Lock }];
 
   const isActive = (path) => location.pathname === path;
 
@@ -142,36 +141,36 @@ const PremiumSidebar = ({ isOpen, toggleSidebar, userRole = "student" }) => {
           </div>
 
           {/* Settings Section */}
-          <div className="nav-section">
-            {isOpen && (
-              <p className="nav-section-title">Settings</p>
-            )}
-            <ul className="nav-list">
-              {settingsItems.map((item) => {
-                const Icon = item.icon;
-                const active = isActive(item.path);
-                return (
-                  <li key={item.path}>
-                    <Link
-                      to={item.path}
-                      className={`nav-link ${active ? "active" : ""}`}
-                      title={!isOpen ? item.label : ""}
-                    >
-                      <div className="nav-link-content">
-                        <Icon className="nav-icon" size={22} />
-                        {isOpen && <span className="nav-label">{item.label}</span>}
-                      </div>
-                      {active && <div className="active-indicator" />}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+          {availableSettingsItems.length > 0 && (
+            <div className="nav-section">
+              {isOpen && <p className="nav-section-title">Settings</p>}
+              <ul className="nav-list">
+                {availableSettingsItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = isActive(item.path);
+                  return (
+                    <li key={item.path}>
+                      <Link
+                        to={item.path}
+                        className={`nav-link ${active ? "active" : ""}`}
+                        title={!isOpen ? item.label : ""}
+                      >
+                        <div className="nav-link-content">
+                          <Icon className="nav-icon" size={22} />
+                          {isOpen && <span className="nav-label">{item.label}</span>}
+                        </div>
+                        {active && <div className="active-indicator" />}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
         </nav>
 
         {/* Premium Footer */}
-        {isOpen && (
+        {isOpen && userRole === "student" && (
           <div className="premium-sidebar-footer">
             <div className="premium-promo-card">
               <div className="promo-icon">✨</div>

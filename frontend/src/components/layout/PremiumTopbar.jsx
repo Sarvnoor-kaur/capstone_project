@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import {
   Search,
-  Bell,
   User,
   Settings,
   LogOut,
@@ -25,12 +24,11 @@ const PremiumTopbar = ({ toggleSidebar, sidebarOpen = true }) => {
     navigate("/login");
   };
 
-  const notifications = [
-    { id: 1, unread: true },
-    { id: 2, unread: true },
-  ];
-
-  const unreadCount = notifications.filter((n) => n.unread).length;
+  const handleSearch = (event) => {
+    event.preventDefault();
+    const query = searchQuery.trim();
+    navigate(query ? `/resources?search=${encodeURIComponent(query)}` : "/resources");
+  };
 
   return (
     <header className="premium-topbar">
@@ -46,27 +44,20 @@ const PremiumTopbar = ({ toggleSidebar, sidebarOpen = true }) => {
         </button>
 
         {/* Search Bar */}
-        <div className="topbar-search">
+        <form className="topbar-search" onSubmit={handleSearch}>
           <Search className="search-icon" size={20} />
           <input
             type="text"
-            placeholder="Search for resources, activities..."
+            placeholder="Search resources..."
+            aria-label="Search resources"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="search-input"
           />
-        </div>
+        </form>
       </div>
 
       <div className="topbar-right">
-        {/* Notifications */}
-        <button className="topbar-icon-btn" aria-label="Notifications">
-          <Bell size={22} />
-          {unreadCount > 0 && (
-            <span className="notification-badge">{unreadCount}</span>
-          )}
-        </button>
-
         {/* User Profile */}
         <div className="topbar-profile">
           <button
@@ -104,26 +95,30 @@ const PremiumTopbar = ({ toggleSidebar, sidebarOpen = true }) => {
                   </div>
                 </div>
                 <div className="profile-menu-divider" />
-                <button
-                  className="profile-menu-item"
-                  onClick={() => {
-                    navigate("/profile");
-                    setShowProfileMenu(false);
-                  }}
-                >
-                  <User size={18} />
-                  <span>My Profile</span>
-                </button>
-                <button
-                  className="profile-menu-item"
-                  onClick={() => {
-                    navigate("/settings");
-                    setShowProfileMenu(false);
-                  }}
-                >
-                  <Settings size={18} />
-                  <span>Settings</span>
-                </button>
+                {user?.role === "student" && (
+                  <button
+                    className="profile-menu-item"
+                    onClick={() => {
+                      navigate("/profile");
+                      setShowProfileMenu(false);
+                    }}
+                  >
+                    <User size={18} />
+                    <span>My Profile</span>
+                  </button>
+                )}
+                {user?.role === "student" && (
+                  <button
+                    className="profile-menu-item"
+                    onClick={() => {
+                      navigate("/privacy");
+                      setShowProfileMenu(false);
+                    }}
+                  >
+                    <Settings size={18} />
+                    <span>Privacy Settings</span>
+                  </button>
+                )}
                 <div className="profile-menu-divider" />
                 <button className="profile-menu-item logout" onClick={handleLogout}>
                   <LogOut size={18} />

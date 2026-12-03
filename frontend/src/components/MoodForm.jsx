@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import axios from "../api/axiosClient";
+import { Link } from "react-router-dom";
 import { FiCheckCircle, FiSave } from "react-icons/fi";
 import "./MoodForm.css";
 
@@ -8,6 +9,37 @@ const MoodForm = ({ onMoodSubmit }) => {
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [shareWithCounselor, setShareWithCounselor] = useState(false);
+  const [counselorSharingEnabled, setCounselorSharingEnabled] = useState(false);
+  const [sharingPreferenceLoading, setSharingPreferenceLoading] = useState(true);
+  const [sharingPreferenceError, setSharingPreferenceError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    axios
+      .get("/students/profile")
+      .then((response) => {
+        if (active) {
+          setCounselorSharingEnabled(
+            response.data.profile?.shareMoodWithCounselor === true
+          );
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to load mood sharing preference", err);
+        if (active) {
+          setSharingPreferenceError(
+            "The sharing preference could not be loaded; this entry will remain private."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setSharingPreferenceLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const moodOptions = [
     {
@@ -58,8 +90,14 @@ const MoodForm = ({ onMoodSubmit }) => {
     setSuccess(false);
 
     try {
-      await axios.post("/mood", { mood: Number(mood), note });
+      await axios.post("/mood", {
+        mood: Number(mood),
+        note,
+        shareWithCounselor:
+          counselorSharingEnabled && shareWithCounselor,
+      });
       setNote("");
+      setShareWithCounselor(false);
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
       if (onMoodSubmit) onMoodSubmit();
@@ -133,6 +171,29 @@ const MoodForm = ({ onMoodSubmit }) => {
           className="notes-textarea"
         />
         <div className="character-count">{note.length} characters</div>
+      </div>
+
+      <div className="mood-sharing-choice">
+        {sharingPreferenceLoading ? (
+          <p className="body-sm text-muted">Loading your sharing preference...</p>
+        ) : sharingPreferenceError ? (
+          <p className="body-sm text-muted" role="status">{sharingPreferenceError}</p>
+        ) : counselorSharingEnabled ? (
+          <label>
+            <input
+              type="checkbox"
+              checked={shareWithCounselor}
+              onChange={(event) => setShareWithCounselor(event.target.checked)}
+            />
+            Share this mood entry with my counselor
+          </label>
+        ) : (
+          <p className="body-sm text-muted">
+            This entry will stay private.{" "}
+            <Link to="/profile">Enable counselor sharing in your profile</Link>{" "}
+            to share selected entries.
+          </p>
+        )}
       </div>
 
       <button

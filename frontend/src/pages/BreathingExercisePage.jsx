@@ -91,8 +91,10 @@ const BreathingExercisePage = () => {
   const [isBreathingPaused, setIsBreathingPaused] = useState(false);
   const [currentPhaseIndex, setCurrentPhaseIndex] = useState(0);
   const [phaseSecondsLeft, setPhaseSecondsLeft] = useState(4);
+  const phaseSecondsLeftRef = useRef(4);
   const [phaseProgress, setPhaseProgress] = useState(0);
   const [totalSecondsLeft, setTotalSecondsLeft] = useState(180);
+  const totalSecondsLeftRef = useRef(180);
   const [completedCycles, setCompletedCycles] = useState(0);
 
   // Active Guided Activity State (Yoga, Stretching, Meditation, PMR)
@@ -163,8 +165,10 @@ const BreathingExercisePage = () => {
     const initialPhaseDuration = pattern[0]?.duration || 4;
     setCurrentPhaseIndex(0);
     setPhaseSecondsLeft(initialPhaseDuration);
+    phaseSecondsLeftRef.current = initialPhaseDuration;
     setPhaseProgress(0);
     setTotalSecondsLeft(durationMin * 60);
+    totalSecondsLeftRef.current = durationMin * 60;
     setCompletedCycles(0);
     setIsBreathingActive(true);
     setIsBreathingPaused(false);
@@ -180,8 +184,10 @@ const BreathingExercisePage = () => {
     const initialPhaseDuration = pattern[0]?.duration || 4;
     setCurrentPhaseIndex(0);
     setPhaseSecondsLeft(initialPhaseDuration);
+    phaseSecondsLeftRef.current = initialPhaseDuration;
     setPhaseProgress(0);
     setTotalSecondsLeft(selectedDuration * 60);
+    totalSecondsLeftRef.current = selectedDuration * 60;
     setCompletedCycles(0);
     setIsBreathingPaused(false);
     setIsBreathingActive(true);
@@ -203,53 +209,58 @@ const BreathingExercisePage = () => {
 
     const tickIntervalMs = 100;
     const interval = setInterval(() => {
-      setTotalSecondsLeft((prev) => {
-        const next = Math.max(0, prev - tickIntervalMs / 1000);
-        if (next <= 0) {
-          setIsBreathingActive(false);
-          setLastCompletedExercise({
-            name: selectedBreathing.name,
-            category: "breathing",
-            duration: `${selectedDuration} Minutes`,
-            detail: `${completedCycles + 1} Mindful Cycles Completed`,
-            tagline: selectedBreathing.tagline,
-          });
-          setViewState("completed");
-          playChime(587);
-          return 0;
+      const nextTotalSeconds = Math.max(
+        0,
+        totalSecondsLeftRef.current - tickIntervalMs / 1000
+      );
+      totalSecondsLeftRef.current = nextTotalSeconds;
+      setTotalSecondsLeft(nextTotalSeconds);
+
+      if (nextTotalSeconds <= 0) {
+        setIsBreathingActive(false);
+        setLastCompletedExercise({
+          name: selectedBreathing.name,
+          category: "breathing",
+          duration: `${selectedDuration} Minutes`,
+          detail: `${completedCycles} Mindful Cycles Completed`,
+          tagline: selectedBreathing.tagline,
+        });
+        setViewState("completed");
+        playChime(587);
+        return;
+      }
+
+      const currentPhase = pattern[currentPhaseIndex];
+      const nextPhaseSeconds =
+        phaseSecondsLeftRef.current - tickIntervalMs / 1000;
+
+      if (nextPhaseSeconds <= 0.05) {
+        const nextIndex = (currentPhaseIndex + 1) % pattern.length;
+        const nextPhase = pattern[nextIndex];
+        phaseSecondsLeftRef.current = nextPhase.duration;
+        setCurrentPhaseIndex(nextIndex);
+        setPhaseSecondsLeft(nextPhase.duration);
+        setPhaseProgress(0);
+
+        if (nextIndex === 0) {
+          setCompletedCycles((count) => count + 1);
         }
-        return next;
-      });
 
-      setPhaseSecondsLeft((prevSec) => {
-        const currentPhaseObj = pattern[currentPhaseIndex];
-        const fullDuration = currentPhaseObj ? currentPhaseObj.duration : 4;
-        const newSec = prevSec - tickIntervalMs / 1000;
-
-        if (newSec <= 0.05) {
-          const nextIndex = (currentPhaseIndex + 1) % pattern.length;
-          if (nextIndex === 0) {
-            setCompletedCycles((c) => c + 1);
-          }
-          const nextDuration = pattern[nextIndex].duration;
-          setCurrentPhaseIndex(nextIndex);
-          setPhaseProgress(0);
-
-          if (pattern[nextIndex].phase === "inhale") {
-            playChime(440);
-          } else if (pattern[nextIndex].phase === "exhale") {
-            playChime(370);
-          } else {
-            playChime(415);
-          }
-
-          return nextDuration;
+        if (nextPhase.phase === "inhale") {
+          playChime(440);
+        } else if (nextPhase.phase === "exhale") {
+          playChime(370);
         } else {
-          const elapsed = fullDuration - newSec;
-          setPhaseProgress(Math.min(1, Math.max(0, elapsed / fullDuration)));
-          return newSec;
+          playChime(415);
         }
-      });
+      } else {
+        phaseSecondsLeftRef.current = nextPhaseSeconds;
+        setPhaseSecondsLeft(nextPhaseSeconds);
+        const elapsed = currentPhase.duration - nextPhaseSeconds;
+        setPhaseProgress(
+          Math.min(1, Math.max(0, elapsed / currentPhase.duration))
+        );
+      }
     }, tickIntervalMs);
 
     return () => clearInterval(interval);

@@ -45,6 +45,10 @@ const studentProfileSchema = new mongoose.Schema(
       trim: true,
       maxlength: 500,
     },
+    shareMoodWithCounselor: {
+      type: Boolean,
+      default: false,
+    },
     preferences: {
       communicationMode: {
         type: String,

@@ -35,7 +35,13 @@ import "./styles/premium-base.css";
 import "./styles/mentovya.css";
 
 // Protected route wrapper
-const ProtectedRoute = ({ children }) => {
+const getRoleHome = (role) => {
+  if (role === "counselor") return "/admin";
+  if (role === "student") return "/dashboard";
+  return "/login";
+};
+
+const ProtectedRoute = ({ children, allowedRoles }) => {
   const { user, loading } = useAuth();
 
   if (loading) {
@@ -50,12 +56,16 @@ const ProtectedRoute = ({ children }) => {
     return <Navigate to="/login" replace />;
   }
 
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
+    return <Navigate to={getRoleHome(user.role)} replace />;
+  }
+
   return <PremiumLayout>{children}</PremiumLayout>;
 };
 
 // Public route wrapper (redirects to dashboard if logged in)
 const PublicRoute = ({ children }) => {
-  const { user, loading } = useAuth();
+  const { loading } = useAuth();
 
   if (loading) {
     return (
@@ -104,7 +114,7 @@ function App() {
             <Route
               path="/dashboard"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={["student"]}>
                   <DashboardPage />
                 </ProtectedRoute>
               }
@@ -112,7 +122,7 @@ function App() {
             <Route
               path="/mood"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={["student"]}>
                   <MoodPage />
                 </ProtectedRoute>
               }
@@ -120,7 +130,7 @@ function App() {
             <Route
               path="/breathing"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={["student"]}>
                   <BreathingExercisePage />
                 </ProtectedRoute>
               }
@@ -128,7 +138,7 @@ function App() {
             <Route
               path="/analytics"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={["student"]}>
                   <AnalyticsPage />
                 </ProtectedRoute>
               }
@@ -136,7 +146,7 @@ function App() {
             <Route
               path="/journal"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={["student"]}>
                   <JournalPage />
                 </ProtectedRoute>
               }
@@ -152,7 +162,7 @@ function App() {
             <Route
               path="/support"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={["student"]}>
                   <SupportPage />
                 </ProtectedRoute>
               }
@@ -160,7 +170,7 @@ function App() {
             <Route
               path="/ai-chat"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={["student"]}>
                   <AIChatPage />
                 </ProtectedRoute>
               }
@@ -168,7 +178,7 @@ function App() {
             <Route
               path="/admin"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={["counselor"]}>
                   <CounselorDashboardPage />
                 </ProtectedRoute>
               }
@@ -176,7 +186,7 @@ function App() {
             <Route
               path="/profile"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={["student"]}>
                   <StudentProfilePage />
                 </ProtectedRoute>
               }
@@ -184,7 +194,7 @@ function App() {
             <Route
               path="/consent"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={["student"]}>
                   <ConsentManagementPage />
                 </ProtectedRoute>
               }
@@ -192,7 +202,7 @@ function App() {
             <Route
               path="/privacy"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={["student"]}>
                   <PrivacySettingsPage />
                 </ProtectedRoute>
               }
@@ -200,7 +210,7 @@ function App() {
             <Route
               path="/assessments"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={["student"]}>
                   <AssessmentsPage />
                 </ProtectedRoute>
               }
@@ -208,7 +218,7 @@ function App() {
             <Route
               path="/assessments/:assessmentId/instructions"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={["student"]}>
                   <AssessmentInstructionsPage />
                 </ProtectedRoute>
               }
@@ -216,7 +226,7 @@ function App() {
             <Route
               path="/assessments/:assessmentId/take"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={["student"]}>
                   <TakeAssessmentPage />
                 </ProtectedRoute>
               }
@@ -224,7 +234,7 @@ function App() {
             <Route
               path="/assessments/results/:resultId"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={["student"]}>
                   <AssessmentResultPage />
                 </ProtectedRoute>
               }
@@ -232,7 +242,7 @@ function App() {
             <Route
               path="/assessments/history"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute allowedRoles={["student"]}>
                   <AssessmentHistoryPage />
                 </ProtectedRoute>
               }
