@@ -83,7 +83,7 @@ npm run dev
 ✅ localStorage has key: aiChatMessages_<UserB_ID>
 ```
 
-### Test 2.2: Logout Cleanup
+### Test 2.2: Logout Retains Private History
 **Steps:**
 1. Login and chat with AI
 2. Open DevTools → Application → Local Storage
@@ -93,8 +93,9 @@ npm run dev
 
 **Expected Result:**
 ```
-✅ Chat key is removed after logout
-✅ No chat data persists
+✅ Chat history remains after logout
+✅ Logging in as another student does not show the previous student's history
+✅ Clicking "Delete Chat" removes only the current student's history
 ```
 
 ---
@@ -282,6 +283,36 @@ npm run dev
 
 ---
 
+## Role-Based Access
+
+- [ ] Students can use student dashboard, mood, AI chat, and assessments.
+- [ ] Counselors can manage resources and support requests from the counselor hub.
+- [ ] Counselors cannot open student-only pages or use student-only APIs.
+- [ ] Students cannot create, edit, or delete counselor resources.
+
+## Dashboard Data
+
+- [ ] A saved mood check-in updates dashboard stats, charts, and recent check-ins.
+- [ ] Counselor-added resources appear in the dashboard resource section.
+- [ ] Empty or unavailable data is shown as such, without fabricated counts or events.
+
+## In-Person Support Booking
+
+- [ ] Choosing in-person support requires a date and an available time slot.
+- [ ] Book a slot as one student, then verify it is unavailable to another student.
+- [ ] Submit two concurrent bookings for the same slot and verify only one succeeds.
+- [ ] The chosen session date/time is shown in the student request and counselor request.
+
+## Counselor Student Status and Mood Sharing
+
+- [ ] Counselors can view the student directory and each student's active status.
+- [ ] Mood status and history remain hidden unless the student enables mood sharing in their profile.
+- [ ] Only individual check-ins marked shareable appear in counselor mood history.
+- [ ] An accepted Counselor Data Sharing consent is reflected in the profile and counselor dashboard.
+- [ ] Existing mood history appears only when the student's older counselor-sharing consent is active.
+- [ ] Disable profile sharing and verify previously shared check-ins are no longer visible.
+- [ ] Counselors do not see Consent or Privacy in navigation and cannot open those pages directly.
+
 ## Success Criteria
 
 All tests should pass:
@@ -292,7 +323,7 @@ All tests should pass:
 - [ ] Protected routes work
 - [ ] Responsive on all devices
 - [ ] No console errors
-- [ ] Logout clears data properly
+- [ ] Logout clears authentication while preserving private AI chat history
 
 ---
 

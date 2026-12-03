@@ -1,14 +1,16 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import axios from "../api/axiosClient";
 import { FiBookOpen, FiSearch, FiFilter } from "react-icons/fi";
 import ResourceCard from "../components/ResourceCard";
 import { MENTOVYA_EDUCATIONAL_RESOURCES } from "../data/mentalWellnessResources";
 
 const ResourcesPage = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [resources, setResources] = useState([]);
   const [filteredResources, setFilteredResources] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [searchTerm, setSearchTerm] = useState("");
+  const searchTerm = searchParams.get("search") || "";
   const [selectedCategory, setSelectedCategory] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -68,6 +70,17 @@ const ResourcesPage = () => {
     setFilteredResources(result);
   }, [searchTerm, selectedCategory, resources]);
 
+  const handleSearchChange = (event) => {
+    const nextSearchParams = new URLSearchParams(searchParams);
+    const query = event.target.value;
+    if (query) {
+      nextSearchParams.set("search", query);
+    } else {
+      nextSearchParams.delete("search");
+    }
+    setSearchParams(nextSearchParams, { replace: true });
+  };
+
   return (
     <>
       <div className="card mb-6">
@@ -96,7 +109,7 @@ const ResourcesPage = () => {
               style={{ paddingLeft: "2.75rem" }}
               placeholder="Search resources..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={handleSearchChange}
             />
           </div>
 

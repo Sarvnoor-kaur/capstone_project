@@ -1,11 +1,22 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Heart, TrendingUp, Calendar } from "lucide-react";
+import { Link } from "react-router-dom";
 import "./DailyMoodCheck.css";
 
-const DailyMoodCheck = ({ onMoodSubmit, weeklyStats }) => {
+const DailyMoodCheck = ({
+  onMoodSubmit,
+  weeklyStats,
+  statsLoading = false,
+  statsError = false,
+  counselorSharingEnabled = false,
+  sharingPreferenceLoading = false,
+  sharingPreferenceError = "",
+}) => {
   const [selectedMood, setSelectedMood] = useState(null);
+  const [shareWithCounselor, setShareWithCounselor] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   const moods = [
     { id: 1, emoji: "😢", label: "Very Sad", color: "#FF6B9D", value: 1 },
@@ -18,22 +29,28 @@ const DailyMoodCheck = ({ onMoodSubmit, weeklyStats }) => {
   const handleMoodClick = async (mood) => {
     setSelectedMood(mood);
     setIsSubmitting(true);
-
-    // Simulate API call
-    setTimeout(() => {
-      if (onMoodSubmit) {
-        onMoodSubmit(mood);
+    setSubmitError("");
+    try {
+      if (!onMoodSubmit) {
+        throw new Error("Mood check-in is unavailable.");
       }
+      if (shareWithCounselor && counselorSharingEnabled) {
+        await onMoodSubmit(mood, true);
+      } else {
+        await onMoodSubmit(mood);
+      }
+      setShareWithCounselor(false);
+    } catch (error) {
+      console.error("Failed to save mood check-in:", error);
+      setSubmitError("Your mood could not be saved. Please try again.");
+    } finally {
       setIsSubmitting(false);
-    }, 1000);
+    }
   };
 
-  // Use props or default to 0
-  const stats = weeklyStats || {
-    avgMood: 0,
-    streak: 0,
-    totalEntries: 0,
-  };
+  const averageMood = weeklyStats?.weeklyAverage;
+  const streak = weeklyStats?.currentStreak;
+  const totalEntries = weeklyStats?.totalEntries;
 
   return (
     <div className="daily-mood-check">
@@ -52,6 +69,31 @@ const DailyMoodCheck = ({ onMoodSubmit, weeklyStats }) => {
             <h2 className="mood-card-title">Daily Check-In</h2>
             <p className="mood-card-subtitle">How are you feeling today?</p>
           </div>
+        </div>
+
+        <div className="mood-sharing-choice">
+          {sharingPreferenceLoading ? (
+            <p className="body-sm text-muted">Loading your sharing preference...</p>
+          ) : sharingPreferenceError ? (
+            <p className="body-sm text-muted" role="status">
+              Your check-ins will stay private. {sharingPreferenceError}
+            </p>
+          ) : counselorSharingEnabled ? (
+            <label>
+              <input
+                type="checkbox"
+                checked={shareWithCounselor}
+                onChange={(event) => setShareWithCounselor(event.target.checked)}
+              />
+              Share this check-in with my counselor
+            </label>
+          ) : (
+            <p className="body-sm text-muted">
+              Your check-ins are private.{" "}
+              <Link to="/profile">Enable counselor sharing in your profile</Link>{" "}
+              if you want to share selected check-ins.
+            </p>
+          )}
         </div>
 
         {/* Mood Options */}
@@ -93,7 +135,15 @@ const DailyMoodCheck = ({ onMoodSubmit, weeklyStats }) => {
             exit={{ opacity: 0, height: 0 }}
           >
             <p className="feedback-text">
-              Great! You're feeling <strong>{selectedMood.label.toLowerCase()}</strong> today.
+              {submitError ? (
+                <span role="alert">{submitError}</span>
+              ) : (
+                <>
+                  {isSubmitting ? "Saving your check-in..." : "Thanks for checking in."}{" "}
+                  You're feeling{" "}
+                  <strong>{selectedMood.label.toLowerCase()}</strong>.
+                </>
+              )}
             </p>
             {isSubmitting && (
               <div className="feedback-loader">
@@ -118,7 +168,13 @@ const DailyMoodCheck = ({ onMoodSubmit, weeklyStats }) => {
           <div className="stat-content">
             <p className="stat-label">Weekly Average</p>
             <p className="stat-value">
-              {stats.avgMood > 0 ? `${stats.avgMood.toFixed(1)}/5` : "No data"}
+              {statsLoading
+                ? "Loading..."
+                : statsError
+                  ? "Unavailable"
+                : averageMood != null
+                  ? `${averageMood.toFixed(1)}/5`
+                  : "No data"}
             </p>
           </div>
         </motion.div>
@@ -135,7 +191,13 @@ const DailyMoodCheck = ({ onMoodSubmit, weeklyStats }) => {
           <div className="stat-content">
             <p className="stat-label">Current Streak</p>
             <p className="stat-value">
-              {stats.streak > 0 ? `${stats.streak} days` : "Start today!"}
+              {statsLoading
+                ? "Loading..."
+                : statsError
+                  ? "Unavailable"
+                : streak > 0
+                  ? `${streak} days`
+                  : "Start today!"}
             </p>
           </div>
         </motion.div>
@@ -151,7 +213,13 @@ const DailyMoodCheck = ({ onMoodSubmit, weeklyStats }) => {
           </div>
           <div className="stat-content">
             <p className="stat-label">Total Entries</p>
-            <p className="stat-value">{stats.totalEntries}</p>
+            <p className="stat-value">
+              {statsLoading
+                ? "Loading..."
+                : statsError
+                  ? "Unavailable"
+                  : totalEntries ?? 0}
+            </p>
           </div>
         </motion.div>
       </div>

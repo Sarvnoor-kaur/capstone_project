@@ -210,49 +210,6 @@
   font-size: 0.85rem;
 }
 
-.card-actions-group {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.card-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.45rem 0.65rem;
-  border-radius: 4px;
-  border: none;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(10px);
-  color: var(--premium-navy, #202338);
-  cursor: pointer;
-  font-family: var(--font-primary);
-  font-size: 0.75rem;
-  font-weight: 700;
-  transition: all 0.2s ease;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-.card-icon-btn:hover {
-  background: white;
-  transform: scale(1.08);
-}
-
-.card-icon-btn.liked {
-  color: #FF6B9D;
-  background: rgba(255, 255, 255, 0.95);
-}
-
-.card-icon-btn.saved {
-  color: #8B7FD9;
-  background: rgba(255, 255, 255, 0.95);
-}
-
-.like-counter {
-  font-size: 0.75rem;
-}
-
 /* ── Bottom Content ── */
 .card-bottom-info {
   position: relative;
@@ -475,32 +432,6 @@
 .lightbox-action-primary:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 24px rgba(139, 127, 217, 0.45);
-}
-
-.lightbox-action-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.25rem;
-  background: white;
-  color: var(--premium-navy, #202338);
-  border: 1px solid rgba(220, 214, 247, 0.6);
-  border-radius: 999px;
-  font-family: var(--font-primary);
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.lightbox-action-secondary:hover {
-  background: var(--premium-lavender-light, #EBE7FA);
-}
-
-.lightbox-action-secondary.active {
-  color: #FF6B9D;
-  border-color: #FF6B9D;
 }
 
 /* ═══════════════════════════════

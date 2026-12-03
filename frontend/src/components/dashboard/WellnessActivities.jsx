@@ -99,9 +99,9 @@ const WellnessActivities = () => {
         transition={{ duration: 0.5 }}
       >
         <div>
-          <h2 className="activities-title">Recommended For You</h2>
+          <h2 className="activities-title">Wellness Activities</h2>
           <p className="activities-subtitle">
-            Personalized wellness activities based on your mood patterns
+            Explore short practices and resources to support your wellbeing
           </p>
         </div>
         <button

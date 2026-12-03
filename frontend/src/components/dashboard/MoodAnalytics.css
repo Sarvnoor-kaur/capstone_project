@@ -178,6 +178,14 @@
   position: relative;
 }
 
+.analytics-empty-state {
+  display: grid;
+  min-height: 340px;
+  place-items: center;
+  color: var(--premium-gray, #6B7280);
+  text-align: center;
+}
+
 /* Breakdown Grid */
 .breakdown-grid-wrapper {
   display: grid;

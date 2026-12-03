@@ -9,6 +9,11 @@ process.env.AI_INTERNAL_API_KEY = "test-internal-key";
 import aiChatRoutes from "../routes/aiChatRoutes.js";
 import { aiServiceClient } from "../services/aiServiceClient.js";
 
+const getChatHandler = () => {
+  const route = aiChatRoutes.stack.find((layer) => layer.route?.path === "/").route;
+  return route.stack[route.stack.length - 1].handle;
+};
+
 test("aiChatRoutes - Unauthenticated request returns 401", async () => {
   const app = express();
   app.use(express.json());
@@ -69,7 +74,7 @@ test("aiChatRoutes - Missing message returns 400", async () => {
   testRouter.post("/", (req, res, next) => {
     req.user = { _id: "user-123", role: "student" };
     next();
-  }, aiChatRoutes.stack.find((layer) => layer.route?.path === "/").route.stack[1].handle);
+  }, getChatHandler());
 
   app.use("/api/ai-chat", testRouter);
 
@@ -126,7 +131,7 @@ test("aiChatRoutes - Successful chat returns reply and safetyAssessment", async 
   testRouter.post("/", (req, res, next) => {
     req.user = { _id: "user-123", role: "student" };
     next();
-  }, aiChatRoutes.stack.find((layer) => layer.route?.path === "/").route.stack[1].handle);
+  }, getChatHandler());
 
   app.use("/api/ai-chat", testRouter);
 

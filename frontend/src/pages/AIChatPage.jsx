@@ -6,6 +6,7 @@ import { FiSend, FiTrash2, FiUser, FiCpu } from "react-icons/fi";
 const AIChatPage = () => {
   const { user } = useAuth();
   const [messages, setMessages] = useState([]);
+  const [chatOwnerId, setChatOwnerId] = useState(null);
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
@@ -20,20 +21,15 @@ const AIChatPage = () => {
   }, [messages, isLoading]);
 
   useEffect(() => {
-    // Use user-specific localStorage key for privacy
     if (!user || !user._id) return;
 
     const userChatKey = `aiChatMessages_${user._id}`;
     const savedMessages = localStorage.getItem(userChatKey);
 
-    // Clean up old shared chat key (security fix)
-    if (localStorage.getItem("aiChatMessages")) {
-      localStorage.removeItem("aiChatMessages");
-    }
-
     if (savedMessages) {
       try {
-        setMessages(JSON.parse(savedMessages));
+        const parsedMessages = JSON.parse(savedMessages);
+        setMessages(Array.isArray(parsedMessages) ? parsedMessages : []);
       } catch {
         setMessages([]);
       }
@@ -48,15 +44,19 @@ const AIChatPage = () => {
         },
       ]);
     }
+    setChatOwnerId(user._id);
   }, [user]);
 
   useEffect(() => {
-    // Save messages to user-specific localStorage key
-    if (messages.length > 0 && user && user._id) {
-      const userChatKey = `aiChatMessages_${user._id}`;
+    if (!user?._id || chatOwnerId !== user._id) return;
+
+    const userChatKey = `aiChatMessages_${user._id}`;
+    if (messages.some((message) => message.role === "user")) {
       localStorage.setItem(userChatKey, JSON.stringify(messages));
+    } else {
+      localStorage.removeItem(userChatKey);
     }
-  }, [messages, user]);
+  }, [messages, user, chatOwnerId]);
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
@@ -106,7 +106,7 @@ const AIChatPage = () => {
   };
 
   const handleClearChat = () => {
-    if (window.confirm("Are you sure you want to clear this conversation?")) {
+    if (window.confirm("Are you sure you want to delete this conversation?")) {
       // Clear user-specific chat history
       if (user && user._id) {
         const userChatKey = `aiChatMessages_${user._id}`;
@@ -171,10 +171,11 @@ const AIChatPage = () => {
             </div>
             <button
               onClick={handleClearChat}
+              disabled={isLoading}
               className="btn btn-secondary btn-small"
               style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
             >
-              <FiTrash2 /> Clear Chat
+              <FiTrash2 /> Delete Chat
             </button>
           </div>
 

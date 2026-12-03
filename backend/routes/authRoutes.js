@@ -2,7 +2,7 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
-import { protect } from "../middleware/authMiddleware.js";
+import { normalizeRole, protect } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
@@ -41,7 +41,7 @@ router.post("/register", async (req, res) => {
       _id: user._id,
       name: user.name,
       email: user.email,
-      role: user.role,
+      role: normalizeRole(user.role),
       institution: user.institution,
       program: user.program,
       year: user.year,
@@ -78,7 +78,7 @@ router.post("/login", async (req, res) => {
       _id: user._id,
       name: user.name,
       email: user.email,
-      role: user.role,
+      role: normalizeRole(user.role),
       institution: user.institution,
       program: user.program,
       year: user.year,
@@ -92,8 +92,7 @@ router.post("/login", async (req, res) => {
 
 router.get("/me", protect, async (req, res) => {
   try {
-    const user = await User.findById(req.user._id).select("-passwordHash");
-    res.json(user);
+    res.json(req.user);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

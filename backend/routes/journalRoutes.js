@@ -1,8 +1,9 @@
 import express from "express";
 import JournalEntry from "../models/JournalEntry.js";
-import { protect } from "../middleware/authMiddleware.js";
+import { protect, requireRole } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
+router.use(protect, requireRole(["student"]));
 
 // Allowed moods
 const ALLOWED_MOODS = ["Happy", "Calm", "Sad", "Anxious", "Stressed", "Grateful", "Neutral"];
@@ -12,7 +13,7 @@ const ALLOWED_MOODS = ["Happy", "Calm", "Sad", "Anxious", "Stressed", "Grateful"
  * @desc    Get summary statistics for the logged-in user's journal entries
  * @access  Private
  */
-router.get("/stats", protect, async (req, res) => {
+router.get("/stats", async (req, res) => {
   try {
     const userId = req.user._id;
 
@@ -61,7 +62,7 @@ router.get("/stats", protect, async (req, res) => {
  * @desc    Fetch logged-in user's journal entries with optional search, mood filter, tag filter, and sorting
  * @access  Private
  */
-router.get("/", protect, async (req, res) => {
+router.get("/", async (req, res) => {
   try {
     const userId = req.user._id;
     const { search, mood, tag, sort = "latest", limit = 50 } = req.query;
@@ -109,7 +110,7 @@ router.get("/", protect, async (req, res) => {
  * @desc    Fetch a single journal entry by ID (strictly private to owner)
  * @access  Private
  */
-router.get("/:id", protect, async (req, res) => {
+router.get("/:id", async (req, res) => {
   try {
     const entry = await JournalEntry.findOne({
       _id: req.params.id,
@@ -132,7 +133,7 @@ router.get("/:id", protect, async (req, res) => {
  * @desc    Create a new private journal entry
  * @access  Private
  */
-router.post("/", protect, async (req, res) => {
+router.post("/", async (req, res) => {
   try {
     const { title, content, mood, tags } = req.body;
 
@@ -175,7 +176,7 @@ router.post("/", protect, async (req, res) => {
  * @desc    Update an existing journal entry (strictly private to owner)
  * @access  Private
  */
-router.put("/:id", protect, async (req, res) => {
+router.put("/:id", async (req, res) => {
   try {
     const { title, content, mood, tags } = req.body;
 
@@ -227,7 +228,7 @@ router.put("/:id", protect, async (req, res) => {
  * @desc    Delete a journal entry (strictly private to owner)
  * @access  Private
  */
-router.delete("/:id", protect, async (req, res) => {
+router.delete("/:id", async (req, res) => {
   try {
     const deleted = await JournalEntry.findOneAndDelete({
       _id: req.params.id,

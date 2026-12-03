@@ -23,6 +23,7 @@ const StudentProfilePage = () => {
     phoneNumber: "",
     dateOfBirth: "",
     bio: "",
+    shareMoodWithCounselor: false,
   });
 
   useEffect(() => {
@@ -47,6 +48,7 @@ const StudentProfilePage = () => {
         phoneNumber: data.profile.phoneNumber || "",
         dateOfBirth: data.profile.dateOfBirth ? data.profile.dateOfBirth.split('T')[0] : "",
         bio: data.profile.bio || "",
+        shareMoodWithCounselor: data.profile.shareMoodWithCounselor === true,
       });
     } catch (err) {
       setError("Failed to load profile");
@@ -387,6 +389,33 @@ const StudentProfilePage = () => {
               />
               <p className="body-sm text-muted" style={{ marginTop: "0.25rem", textAlign: "right" }}>
                 {formData.bio.length} / 500 characters
+              </p>
+            </div>
+
+            <div style={{ marginTop: "2rem" }}>
+              <h3 className="heading-sm" style={{ marginBottom: "0.75rem" }}>
+                Mood sharing
+              </h3>
+              <label
+                className="body-md"
+                style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem" }}
+              >
+                <input
+                  type="checkbox"
+                  name="shareMoodWithCounselor"
+                  checked={formData.shareMoodWithCounselor}
+                  onChange={(event) =>
+                    setFormData((previous) => ({
+                      ...previous,
+                      shareMoodWithCounselor: event.target.checked,
+                    }))
+                  }
+                  disabled={!editing}
+                />
+                <span>Allow counselors to view the check-ins I choose to share.</span>
+              </label>
+              <p className="body-sm text-muted" style={{ marginTop: "0.5rem" }}>
+                This setting is off by default. Even when enabled, counselors only see individual check-ins that you mark as shareable.
               </p>
             </div>
           </form>

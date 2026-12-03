@@ -1,5 +1,6 @@
 import User from "../models/User.js";
 import StudentProfile from "../models/StudentProfile.js";
+import { isMoodSharingEnabled, setMoodSharingEnabled } from "../services/moodSharingService.js";
 
 /**
  * Student Profile Controller
@@ -23,6 +24,10 @@ export const getProfile = async (req, res) => {
       // Create default profile if doesn't exist
       profile = await StudentProfile.create({ userId });
     }
+    const shareMoodWithCounselor = await isMoodSharingEnabled(
+      userId,
+      profile
+    );
 
     // Calculate completion percentage
     const completion = await profile.calculateCompletion();
@@ -47,6 +52,7 @@ export const getProfile = async (req, res) => {
         phoneNumber: profile.phoneNumber,
         dateOfBirth: profile.dateOfBirth,
         bio: profile.bio,
+        shareMoodWithCounselor,
         preferences: profile.preferences,
         createdAt: profile.createdAt,
         updatedAt: profile.updatedAt,
@@ -75,11 +81,20 @@ export const updateProfile = async (req, res) => {
       phoneNumber,
       dateOfBirth,
       bio,
+      shareMoodWithCounselor,
     } = req.body;
 
     // Validate bio length
     if (bio && bio.length > 500) {
       return res.status(400).json({ message: "Bio must be 500 characters or less" });
+    }
+    if (
+      shareMoodWithCounselor !== undefined &&
+      typeof shareMoodWithCounselor !== "boolean"
+    ) {
+      return res.status(400).json({
+        message: "shareMoodWithCounselor must be a boolean",
+      });
     }
 
     // Find or create profile
@@ -87,6 +102,17 @@ export const updateProfile = async (req, res) => {
     
     if (!profile) {
       profile = new StudentProfile({ userId });
+    }
+
+    if (shareMoodWithCounselor !== undefined) {
+      await setMoodSharingEnabled(
+        userId,
+        shareMoodWithCounselor,
+        {
+          ipAddress: req.ip || req.connection.remoteAddress,
+          userAgent: req.headers["user-agent"],
+        }
+      );
     }
 
     // Update fields
@@ -98,6 +124,9 @@ export const updateProfile = async (req, res) => {
     if (phoneNumber !== undefined) profile.phoneNumber = phoneNumber;
     if (dateOfBirth !== undefined) profile.dateOfBirth = dateOfBirth;
     if (bio !== undefined) profile.bio = bio;
+    if (shareMoodWithCounselor !== undefined) {
+      profile.shareMoodWithCounselor = shareMoodWithCounselor;
+    }
 
     await profile.save();
 
