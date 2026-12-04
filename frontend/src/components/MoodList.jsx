@@ -1,98 +1,73 @@
-import {
-  FiMessageCircle,
-  FiTrendingUp,
-} from "react-icons/fi";
+import { getMood } from "../theme/chartTheme";
+import { getMoodIcon } from "../theme/moodIcons";
 import "./MoodList.css";
+
+const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+const formatDay = (date) => {
+  const today = startOfDay(new Date());
+  const days = Math.round((today - startOfDay(date)) / (24 * 60 * 60 * 1000));
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return date.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: date.getFullYear() !== today.getFullYear() ? "numeric" : undefined,
+  });
+};
+
+const formatTime = (date) =>
+  date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
 const MoodList = ({ entries, showAll = false }) => {
   if (!entries || entries.length === 0) {
     return (
-      <div className="text-center" style={{ padding: "3rem" }}>
-        <FiTrendingUp
-          style={{
-            fontSize: "3rem",
-            color: "var(--text-tertiary)",
-            marginBottom: "1rem",
-          }}
-        />
-        <p style={{ color: "var(--text-secondary)", marginBottom: "0.5rem" }}>
-          No mood entries recorded yet.
-        </p>
-        <p style={{ color: "var(--text-tertiary)", fontSize: "0.875rem" }}>
-          Start tracking your emotional wellbeing today!
-        </p>
+      <div className="empty-state">
+        <p className="empty-state__title">No mood entries yet</p>
+        <p className="empty-state__text">Your saved entries will appear here.</p>
       </div>
     );
   }
 
   const displayEntries = showAll ? entries : entries.slice(0, 5);
-
-  const getMoodData = (mood) => {
-    const moodMap = {
-      1: { emoji: "😢", label: "Very Sad", color: "#FF6B9D", bgColor: "#FFE5F0" },
-      2: { emoji: "😔", label: "Sad", color: "#FFA502", bgColor: "#FFF4E5" },
-      3: { emoji: "😐", label: "Okay", color: "#4FACFE", bgColor: "#E3F2FD" },
-      4: { emoji: "😊", label: "Good", color: "#43E97B", bgColor: "#E8F5E9" },
-      5: { emoji: "😄", label: "Great", color: "#A99BEA", bgColor: "#F3F0FF" },
-    };
-    return moodMap[mood] || { emoji: "😐", label: "Unknown", color: "#9CA3AF", bgColor: "#F3F4F6" };
-  };
-
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffTime = Math.abs(now - date);
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 1) return "Today";
-    if (diffDays === 2) return "Yesterday";
-    if (diffDays <= 7) return `${diffDays - 1} days ago`;
-
-    return date.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: date.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
-    });
-  };
+  const hidden = entries.length - displayEntries.length;
 
   return (
-    <div className="mood-list-modern">
-      {displayEntries.map((entry) => {
-        const moodData = getMoodData(entry.mood);
-        return (
-          <div
-            key={entry._id}
-            className="mood-entry-card"
-            style={{
-              '--mood-color': moodData.color,
-              '--mood-bg': moodData.bgColor,
-            }}
-          >
-            <div className="mood-entry-header">
-              <div className="mood-badge-modern">
-                <span className="mood-emoji-display">{moodData.emoji}</span>
-                <span className="mood-label-display">{moodData.label}</span>
+    <>
+      <ul className="mood-history">
+        {displayEntries.map((entry) => {
+          const mood = getMood(entry.mood);
+          const Icon = getMoodIcon(entry.mood);
+          const date = new Date(entry.date);
+          return (
+            <li key={entry._id} className="mood-history__item">
+              <span className="mood-history__icon" style={{ color: mood.color }} aria-hidden="true">
+                <Icon size={18} />
+              </span>
+              <div className="mood-history__body">
+                <div className="mood-history__head">
+                  <p className="mood-history__label">{mood.label}</p>
+                  {entry.shareWithCounselor && (
+                    <span className="badge badge-info">Shared with counselor</span>
+                  )}
+                </div>
+                {entry.note && <p className="mood-history__note">{entry.note}</p>}
               </div>
-              <span className="mood-date-display">{formatDate(entry.date)}</span>
-            </div>
-            {entry.note && (
-              <div className="mood-note-modern">
-                <FiMessageCircle className="note-icon" />
-                <p>{entry.note}</p>
-              </div>
-            )}
-          </div>
-        );
-      })}
-      {!showAll && entries.length > 5 && (
-        <div className="more-entries-modern">
-          <FiTrendingUp />
-          <span>
-            {entries.length - 5} more {entries.length - 5 === 1 ? "entry" : "entries"} available
-          </span>
-        </div>
+              <time className="mood-history__time" dateTime={entry.date}>
+                <span>{formatDay(date)}</span>
+                <span>{formatTime(date)}</span>
+              </time>
+            </li>
+          );
+        })}
+      </ul>
+      {hidden > 0 && (
+        <p className="mood-history__more">
+          {hidden} more {hidden === 1 ? "entry" : "entries"}
+        </p>
       )}
-    </div>
+    </>
   );
 };
 

@@ -1,612 +1,712 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Inbox,
+  Clock3,
+  BookOpen,
+  Users,
+  CalendarClock,
+  Trash2,
+  ArrowUpRight,
+  RefreshCw,
+  Lock,
+} from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import axios from "../api/axiosClient";
-import {
-  FiUsers,
-  FiBookOpen,
-  FiFilter,
-  FiTrash2,
-  FiEdit,
-  FiRefreshCw,
-} from "react-icons/fi";
+import PageHeader from "../components/ui/PageHeader";
+import StatTile from "../components/ui/StatTile";
+import Modal from "../components/ui/Modal";
+import { useToast } from "../components/ui/Toast";
 import ResourceForm from "../components/ResourceForm";
+import { CONTACT_MODES } from "../constants/contactModes";
 import { formatAppointmentSlot } from "../utils/formatAppointmentSlot";
+import { getMood } from "../theme/chartTheme";
+import { MOOD_ICONS } from "../theme/moodIcons";
+import "./CounselorDashboardPage.css";
 
-const moodLabels = ["", "Very Sad", "Sad", "Okay", "Happy", "Very Happy"];
+const STATUS = {
+  open: { label: "Open", tone: "info" },
+  in_progress: { label: "In progress", tone: "warning" },
+  closed: { label: "Closed", tone: "success" },
+};
+
+const STATUS_FILTERS = [
+  { id: "open", label: "Open" },
+  { id: "in_progress", label: "In progress" },
+  { id: "closed", label: "Closed" },
+  { id: "all", label: "All" },
+];
+
+const TABS = [
+  { id: "requests", label: "Support requests" },
+  { id: "resources", label: "Resources" },
+  { id: "students", label: "Students" },
+];
+
+const formatDate = (value, withTime = false) =>
+  new Date(value).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    ...(withTime ? { hour: "numeric", minute: "2-digit" } : {}),
+  });
+
+const MoodLabel = ({ value }) => {
+  const mood = getMood(value);
+  const Icon = MOOD_ICONS[mood.value];
+  return (
+    <span className="hub-mood">
+      <Icon size={16} style={{ color: mood.color }} aria-hidden="true" />
+      {mood.label}
+    </span>
+  );
+};
+
+/** One support request with its reply box and status actions. */
+const RequestCard = ({ request, onUpdate }) => {
+  const [note, setNote] = useState(request.counselorNote || "");
+  const [saving, setSaving] = useState(null);
+  const status = STATUS[request.status] || STATUS.open;
+  const mode = CONTACT_MODES.find((m) => m.value === request.preferredMode);
+  const ModeIcon = mode?.icon;
+  const noteId = `note-${request._id}`;
+  const noteChanged = note !== (request.counselorNote || "");
+
+  const update = async (nextStatus, action) => {
+    setSaving(action);
+    await onUpdate(request, nextStatus, note);
+    setSaving(null);
+  };
+
+  return (
+    <li className="card request-card">
+      <div className="request-card__head">
+        <div className="request-card__heading">
+          <h3>{request.topic}</h3>
+          <span className={`badge badge-${status.tone}`}>{status.label}</span>
+        </div>
+        <time className="request-card__date" dateTime={request.createdAt}>
+          {formatDate(request.createdAt, true)}
+        </time>
+      </div>
+
+      <p className="request-card__student">
+        {request.student ? (
+          <>
+            <strong>{request.student.name}</strong>
+            <a href={`mailto:${request.student.email}`}>{request.student.email}</a>
+          </>
+        ) : (
+          <span className="text-muted">Student account deleted</span>
+        )}
+      </p>
+
+      <p className="request-card__text">{request.description}</p>
+
+      <div className="request-card__meta">
+        {mode && (
+          <span>
+            <ModeIcon size={14} aria-hidden="true" />
+            Prefers {mode.label.toLowerCase()}
+          </span>
+        )}
+        {request.appointmentSlot && (
+          <span>
+            <CalendarClock size={14} aria-hidden="true" />
+            {formatAppointmentSlot(request.appointmentSlot, request.appointmentTimezoneOffset)}
+          </span>
+        )}
+      </div>
+
+      <div className="request-card__reply">
+        <label htmlFor={noteId} className="form-label">
+          Response to student
+        </label>
+        <textarea
+          id={noteId}
+          className="form-textarea"
+          rows={2}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Let them know what happens next."
+        />
+        <p className="form-hint">The student sees this on their Talk to a counselor page.</p>
+      </div>
+
+      <div className="request-card__actions">
+        {request.status !== "closed" && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={Boolean(saving) || !noteChanged}
+            onClick={() => update(request.status, "save")}
+          >
+            {saving === "save" ? "Saving…" : "Save response"}
+          </button>
+        )}
+        {request.status === "open" && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={Boolean(saving)}
+            onClick={() => update("in_progress", "progress")}
+          >
+            <Clock3 size={14} aria-hidden="true" />
+            {saving === "progress" ? "Updating…" : "Mark in progress"}
+          </button>
+        )}
+        {request.status !== "closed" ? (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={Boolean(saving)}
+            onClick={() => update("closed", "close")}
+          >
+            {saving === "close" ? "Closing…" : "Close request"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={Boolean(saving)}
+            onClick={() => update("in_progress", "reopen")}
+          >
+            {saving === "reopen" ? "Reopening…" : "Reopen"}
+          </button>
+        )}
+      </div>
+    </li>
+  );
+};
 
 const CounselorDashboardPage = () => {
   const { user } = useAuth();
-  const [requests, setRequests] = useState([]);
-  const [resources, setResources] = useState([]);
-  const [students, setStudents] = useState([]);
-  const [filterStatus, setFilterStatus] = useState("open");
-  const [loading, setLoading] = useState(true);
-  const [studentsLoading, setStudentsLoading] = useState(false);
-  const [studentsError, setStudentsError] = useState("");
   const [activeTab, setActiveTab] = useState("requests");
-  const [studentHistory, setStudentHistory] = useState(null);
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const [historyError, setHistoryError] = useState("");
+  const [requests, setRequests] = useState([]);
+  const [requestsState, setRequestsState] = useState({ loading: true, error: "" });
+  const [filterStatus, setFilterStatus] = useState("open");
+  const [resources, setResources] = useState([]);
+  const [resourcesState, setResourcesState] = useState({ loading: true, error: "" });
+  const [students, setStudents] = useState([]);
+  const [studentsState, setStudentsState] = useState({ loading: true, error: "" });
+  const [historyFor, setHistoryFor] = useState(null);
+  const [history, setHistory] = useState(null);
+  const [historyState, setHistoryState] = useState({ loading: false, error: "" });
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [toastNode, showToast] = useToast();
 
-  const fetchRequests = async () => {
-    try {
-      const response = await axios.get(`/support?status=${filterStatus}`);
-      setRequests(response.data);
-    } catch (err) {
-      console.error("Failed to fetch support requests", err);
-    }
-  };
+  // All requests at once, so the filter counts stay accurate.
+  const fetchRequests = useCallback(
+    () =>
+      axios
+        .get("/support")
+        .then((response) => {
+          setRequests(Array.isArray(response.data) ? response.data : []);
+          setRequestsState({ loading: false, error: "" });
+        })
+        .catch((err) => {
+          console.error("Failed to fetch support requests", err);
+          setRequestsState({ loading: false, error: "Support requests couldn't be loaded." });
+        }),
+    []
+  );
 
-  const fetchResources = async () => {
-    try {
-      const response = await axios.get("/resources");
-      setResources(response.data);
-    } catch (err) {
-      console.error("Failed to fetch resources", err);
-    }
-  };
+  const fetchResources = useCallback(
+    () =>
+      axios
+        .get("/resources")
+        .then((response) => {
+          setResources(Array.isArray(response.data) ? response.data : []);
+          setResourcesState({ loading: false, error: "" });
+        })
+        .catch((err) => {
+          console.error("Failed to fetch resources", err);
+          setResourcesState({ loading: false, error: "Resources couldn't be loaded." });
+        }),
+    []
+  );
 
-  const fetchStudents = async () => {
-    setStudentsLoading(true);
-    setStudentsError("");
-    try {
-      const response = await axios.get("/students/counselor");
-      setStudents(Array.isArray(response.data) ? response.data : []);
-    } catch (err) {
-      console.error("Failed to fetch student status", err);
-      setStudentsError(
-        err.response?.data?.message || "Failed to fetch students."
-      );
-    } finally {
-      setStudentsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (user) {
-      fetchRequests();
-      fetchResources();
-      fetchStudents();
-      setLoading(false);
-    }
-  }, [user]);
-
-  useEffect(() => {
-    if (user) {
-      fetchRequests();
-    }
-  }, [filterStatus, user]);
-
-  const handleStatusChange = async (requestId, newStatus, counselorNote) => {
-    try {
-      const response = await axios.put(`/support/${requestId}`, {
-        status: newStatus,
-        counselorNote,
-      });
-
-      setRequests(
-        requests.map((req) => (req._id === requestId ? response.data : req))
-      );
-    } catch (err) {
-      console.error("Failed to update request status", err);
-    }
-  };
-
-  const handleResourceSubmit = () => {
-    fetchResources();
-  };
-
-  const handleStudentHistory = async (student) => {
-    if (studentHistory?.student?._id === student._id) {
-      setStudentHistory(null);
-      return;
-    }
-
-    setStudentHistory(null);
-    setHistoryLoading(true);
-    setHistoryError("");
-    try {
-      const response = await axios.get(
-        `/students/counselor/${student._id}/moods`
-      );
-      setStudentHistory(response.data);
-    } catch (err) {
-      console.error("Failed to fetch shared student mood history", err);
-      setHistoryError(
-        err.response?.data?.message || "Failed to fetch mood history."
-      );
-    } finally {
-      setHistoryLoading(false);
-    }
-  };
+  const fetchStudents = useCallback(
+    () =>
+      axios
+        .get("/students/counselor")
+        .then((response) => {
+          setStudents(Array.isArray(response.data) ? response.data : []);
+          setStudentsState({ loading: false, error: "" });
+        })
+        .catch((err) => {
+          console.error("Failed to fetch student status", err);
+          setStudentsState({
+            loading: false,
+            error: err.response?.data?.message || "Students couldn't be loaded.",
+          });
+        }),
+    []
+  );
 
   const refreshStudents = () => {
-    setStudentHistory(null);
-    setHistoryError("");
+    setStudentsState((s) => ({ ...s, loading: true }));
     fetchStudents();
   };
 
-  const handleResourceDelete = async (resourceId) => {
+  useEffect(() => {
+    if (user?.role !== "counselor") return;
+    fetchRequests();
+    fetchResources();
+    fetchStudents();
+  }, [user?.role, fetchRequests, fetchResources, fetchStudents]);
+
+  const counts = useMemo(() => {
+    const c = { open: 0, in_progress: 0, closed: 0, all: requests.length };
+    requests.forEach((r) => {
+      if (c[r.status] !== undefined) c[r.status] += 1;
+    });
+    return c;
+  }, [requests]);
+
+  const visibleRequests = useMemo(
+    () => (filterStatus === "all" ? requests : requests.filter((r) => r.status === filterStatus)),
+    [requests, filterStatus]
+  );
+
+  const sharingCount = students.filter((s) => s.canViewMood).length;
+  const categories = useMemo(
+    () => [...new Set(resources.map((r) => r.category).filter(Boolean))].sort(),
+    [resources]
+  );
+
+  const handleUpdate = async (request, status, counselorNote) => {
     try {
-      await axios.delete(`/resources/${resourceId}`);
-      setResources(resources.filter((resource) => resource._id !== resourceId));
+      const response = await axios.put(`/support/${request._id}`, { status, counselorNote });
+      setRequests((prev) => prev.map((r) => (r._id === request._id ? response.data : r)));
+      const label = STATUS[status]?.label.toLowerCase();
+      showToast(status === request.status ? "Response saved" : `Request marked ${label}`);
     } catch (err) {
-      console.error("Failed to delete resource", err);
+      console.error("Failed to update request status", err);
+      showToast("The request couldn't be updated. Please try again.", "error");
     }
   };
 
-  if (!user) {
-    return <div>Please log in as a counselor.</div>;
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      await axios.delete(`/resources/${pendingDelete._id}`);
+      setResources((prev) => prev.filter((r) => r._id !== pendingDelete._id));
+      showToast("Resource deleted");
+    } catch (err) {
+      console.error("Failed to delete resource", err);
+      showToast("The resource couldn't be deleted. Please try again.", "error");
+    } finally {
+      setDeleting(false);
+      setPendingDelete(null);
+    }
+  };
+
+  const openHistory = async (student) => {
+    setHistoryFor(student);
+    setHistory(null);
+    setHistoryState({ loading: true, error: "" });
+    try {
+      const response = await axios.get(`/students/counselor/${student._id}/moods`);
+      setHistory(response.data);
+      setHistoryState({ loading: false, error: "" });
+    } catch (err) {
+      console.error("Failed to fetch shared student mood history", err);
+      setHistoryState({
+        loading: false,
+        error: err.response?.data?.message || "Mood history couldn't be loaded.",
+      });
+    }
+  };
+
+  if (!user || user.role !== "counselor") {
+    return (
+      <div className="page">
+        <div className="alert alert-warning">This page is for counselors only.</div>
+      </div>
+    );
   }
 
-  if (user.role !== "counselor") {
-    return <div>Access denied. This page is for counselors only.</div>;
-  }
+  const tabCount = { requests: counts.open, resources: resources.length, students: students.length };
 
   return (
-    <>
-      {/* Tabs */}
-      <div
-        style={{
-          display: "flex",
-          gap: "0.5rem",
-          marginBottom: "1.5rem",
-          borderBottom: "2px solid var(--gray-200)",
-          overflowX: "auto",
-        }}
-      >
-        <button
-          onClick={() => setActiveTab("requests")}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-            padding: "0.75rem 1.5rem",
-            background: "none",
-            border: "none",
-            borderBottom:
-              activeTab === "requests"
-                ? "3px solid var(--primary-600)"
-                : "3px solid transparent",
-            color:
-              activeTab === "requests"
-                ? "var(--primary-600)"
-                : "var(--text-secondary)",
-            cursor: "pointer",
-            fontWeight: "600",
-            fontSize: "0.875rem",
-            transition: "all 0.2s",
-          }}
-        >
-          <FiUsers /> Support Requests
-        </button>
-        <button
-          onClick={() => setActiveTab("resources")}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-            padding: "0.75rem 1.5rem",
-            background: "none",
-            border: "none",
-            borderBottom:
-              activeTab === "resources"
-                ? "3px solid var(--primary-600)"
-                : "3px solid transparent",
-            color:
-              activeTab === "resources"
-                ? "var(--primary-600)"
-                : "var(--text-secondary)",
-            cursor: "pointer",
-            fontWeight: "600",
-            fontSize: "0.875rem",
-            transition: "all 0.2s",
-          }}
-        >
-          <FiBookOpen /> Manage Resources
-        </button>
-        <button
-          onClick={() => {
-            setActiveTab("students");
-            refreshStudents();
-          }}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-            padding: "0.75rem 1.5rem",
-            background: "none",
-            border: "none",
-            borderBottom:
-              activeTab === "students"
-                ? "3px solid var(--primary-600)"
-                : "3px solid transparent",
-            color:
-              activeTab === "students"
-                ? "var(--primary-600)"
-                : "var(--text-secondary)",
-            cursor: "pointer",
-            fontWeight: "600",
-            fontSize: "0.875rem",
-            transition: "all 0.2s",
-          }}
-        >
-          <FiUsers /> Students
-        </button>
+    <div className="page hub">
+      <PageHeader
+        eyebrow="Counselor"
+        title="Counselor hub"
+        subtitle="Respond to support requests, publish resources and check in on students who share their mood."
+      />
+
+      <div className="stat-grid">
+        <StatTile label="Open requests" value={requestsState.loading ? "–" : counts.open} icon={Inbox} />
+        <StatTile
+          label="In progress"
+          value={requestsState.loading ? "–" : counts.in_progress}
+          icon={Clock3}
+        />
+        <StatTile
+          label="Published resources"
+          value={resourcesState.loading ? "–" : resources.length}
+          icon={BookOpen}
+        />
+        <StatTile
+          label="Students sharing mood"
+          value={studentsState.loading ? "–" : sharingCount}
+          meta={studentsState.loading ? null : `of ${students.length} students`}
+          icon={Users}
+        />
       </div>
 
-      {activeTab === "requests" ? (
-        <div className="grid grid-cols-1" style={{ gap: "1.5rem" }}>
-          <div className="card" style={{ padding: "1rem" }}>
-            <div
-              style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
-            >
-              <FiFilter />
-              <label style={{ fontWeight: "600", marginRight: "1rem" }}>
-                Filter by status:
-              </label>
-              <select
-                className="form-select"
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                style={{ maxWidth: "200px" }}
-              >
-                <option value="">All</option>
-                <option value="open">Open</option>
-                <option value="in_progress">In Progress</option>
-                <option value="closed">Closed</option>
-              </select>
+      <div className="tabs" role="tablist" aria-label="Counselor hub sections">
+        {TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            id={`tab-${tab.id}`}
+            aria-selected={activeTab === tab.id}
+            aria-controls={`panel-${tab.id}`}
+            className="tab"
+            onClick={() => {
+              setActiveTab(tab.id);
+              if (tab.id === "students") refreshStudents();
+            }}
+          >
+            {tab.label}
+            <span className="tab__count">{tabCount[tab.id]}</span>
+          </button>
+        ))}
+      </div>
+
+      {activeTab === "requests" && (
+        <section id="panel-requests" role="tabpanel" aria-labelledby="tab-requests" className="hub__panel">
+          <div className="hub__toolbar">
+            <div className="segmented" role="group" aria-label="Filter by status">
+              {STATUS_FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={filterStatus === f.id}
+                  className={filterStatus === f.id ? "active" : ""}
+                  onClick={() => setFilterStatus(f.id)}
+                >
+                  {f.label} <span className="hub__count">{counts[f.id]}</span>
+                </button>
+              ))}
             </div>
           </div>
 
-          <div className="card">
-            <div className="card-header">
-              <h3 className="card-title">
-                <FiUsers /> Support Requests
-              </h3>
-              <p className="card-subtitle">{requests.length} requests</p>
+          {requestsState.error && (
+            <div className="alert alert-danger" role="alert">
+              {requestsState.error}
             </div>
-            {loading ? (
-              <div className="text-center" style={{ padding: "2rem" }}>
-                <div
-                  className="loading-spinner"
-                  style={{ margin: "0 auto" }}
-                ></div>
-              </div>
-            ) : requests.length > 0 ? (
-              <div className="support-requests">
-                {requests.map((request) => (
-                  <div key={request._id} className="support-request-item">
-                    <div className="support-request-header">
-                      <div>
-                        <h3 className="support-request-title">
-                          {request.topic}
-                        </h3>
-                        <p className="support-request-meta">
-                          <strong>Student:</strong> {request.student.name} (
-                          {request.student.email})
-                        </p>
-                      </div>
-                      <span
-                        className={`badge badge-${
-                          request.status === "closed"
-                            ? "success"
-                            : request.status === "in_progress"
-                            ? "warning"
-                            : "info"
-                        }`}
-                      >
-                        {request.status.replace("_", " ")}
-                      </span>
-                    </div>
-                    <p className="support-request-description">
-                      <strong>Description:</strong> {request.description}
-                    </p>
+          )}
 
-                    <div style={{ marginTop: "1rem" }}>
-                      <textarea
-                        className="form-textarea"
-                        placeholder="Counselor notes..."
-                        defaultValue={request.counselorNote || ""}
-                        id={`note-${request._id}`}
-                        style={{ marginBottom: "0.75rem" }}
-                      />
-                      <div style={{ display: "flex", gap: "0.5rem" }}>
-                        <button
-                          className="btn btn-secondary"
-                          style={{ fontSize: "0.875rem" }}
-                          onClick={() =>
-                            handleStatusChange(
-                              request._id,
-                              "in_progress",
-                              document.getElementById(`note-${request._id}`)
-                                .value
-                            )
-                          }
-                        >
-                          <FiEdit /> In Progress
-                        </button>
-                        <button
-                          className="btn btn-success"
-                          style={{ fontSize: "0.875rem" }}
-                          onClick={() =>
-                            handleStatusChange(
-                              request._id,
-                              "closed",
-                              document.getElementById(`note-${request._id}`)
-                                .value
-                            )
-                          }
-                        >
-                          Close
-                        </button>
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: "1rem",
-                        fontSize: "0.75rem",
-                        color: "var(--text-tertiary)",
-                        marginTop: "1rem",
-                      }}
-                    >
-                      <span>
-                        Preferred Mode:{" "}
-                        {request.preferredMode.replace("_", " ")}
-                      </span>
-                      {request.appointmentSlot && (
-                        <span>
-                          Session:{" "}
-                          {formatAppointmentSlot(
-                            request.appointmentSlot,
-                            request.appointmentTimezoneOffset
-                          )}
-                        </span>
-                      )}
-                      <span>
-                        Submitted:{" "}
-                        {new Date(request.createdAt).toLocaleString()}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div
-                className="text-center"
-                style={{ padding: "2rem", color: "var(--text-secondary)" }}
-              >
-                <FiUsers
-                  style={{
-                    fontSize: "3rem",
-                    marginBottom: "1rem",
-                    opacity: 0.5,
-                  }}
-                />
-                <p>No support requests found.</p>
-              </div>
-            )}
-          </div>
-        </div>
-      ) : activeTab === "resources" ? (
-        <div className="grid grid-cols-1" style={{ gap: "1.5rem" }}>
-          <div className="card">
-            <div className="card-header">
-              <h3 className="card-title">
-                <FiBookOpen /> Add New Resource
-              </h3>
+          {requestsState.loading ? (
+            <div className="card hub__loading">
+              <span className="spinner" aria-hidden="true" />
+              Loading requests…
             </div>
-            <ResourceForm onResourceSubmit={handleResourceSubmit} />
-          </div>
+          ) : visibleRequests.length === 0 ? (
+            !requestsState.error && (
+              <div className="card empty-state">
+                <span className="empty-state__icon" aria-hidden="true">
+                  <Inbox size={22} />
+                </span>
+                <p className="empty-state__title">
+                  {filterStatus === "all" ? "No requests yet" : `No ${STATUS[filterStatus].label.toLowerCase()} requests`}
+                </p>
+                <p className="empty-state__text">New requests from students will appear here.</p>
+              </div>
+            )
+          ) : (
+            <ul className="request-list">
+              {visibleRequests.map((request) => (
+                // Keyed on updatedAt so the reply box resets to the saved note after an update.
+                <RequestCard key={`${request._id}:${request.updatedAt}`} request={request} onUpdate={handleUpdate} />
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
-          <div className="card">
-            <div className="card-header">
-              <h3 className="card-title">
-                <FiBookOpen /> Existing Resources
-              </h3>
-              <p className="card-subtitle">{resources.length} resources</p>
-            </div>
-            {loading ? (
-              <div className="text-center" style={{ padding: "2rem" }}>
-                <div
-                  className="loading-spinner"
-                  style={{ margin: "0 auto" }}
-                ></div>
-              </div>
-            ) : resources.length > 0 ? (
-              <div className="grid grid-cols-2" style={{ gap: "1rem" }}>
-                {resources.map((resource) => (
-                  <div key={resource._id} className="resource-card">
-                    <h3>{resource.title}</h3>
-                    <span className="resource-category">
-                      {resource.category}
-                    </span>
-                    <p className="resource-description">
-                      {resource.description}
-                    </p>
-                    {resource.link && (
-                      <a
-                        href={resource.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn-outline"
-                        style={{ fontSize: "0.875rem", marginTop: "0.5rem" }}
-                      >
-                        View Resource
-                      </a>
-                    )}
-                    <button
-                      className="btn btn-danger"
-                      style={{
-                        fontSize: "0.875rem",
-                        marginTop: "0.5rem",
-                        width: "100%",
-                      }}
-                      onClick={() => handleResourceDelete(resource._id)}
-                    >
-                      <FiTrash2 /> Delete
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div
-                className="text-center"
-                style={{ padding: "2rem", color: "var(--text-secondary)" }}
-              >
-                <FiBookOpen
-                  style={{
-                    fontSize: "3rem",
-                    marginBottom: "1rem",
-                    opacity: 0.5,
-                  }}
-                />
-                <p>No resources found.</p>
-              </div>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1" style={{ gap: "1.5rem" }}>
+      {activeTab === "resources" && (
+        <section
+          id="panel-resources"
+          role="tabpanel"
+          aria-labelledby="tab-resources"
+          className="hub__panel hub__resources"
+        >
           <div className="card">
             <div className="card-header">
               <div>
-                <h3 className="card-title">
-                  <FiUsers /> Student wellbeing status
-                </h3>
-                <p className="card-subtitle">{students.length} students</p>
+                <h2 className="card-title">Add a resource</h2>
+                <p className="card-subtitle">Students see it in their Resources library right away.</p>
+              </div>
+            </div>
+            <ResourceForm
+              categories={categories}
+              onResourceSubmit={() => {
+                fetchResources();
+                showToast("Resource published");
+              }}
+            />
+          </div>
+
+          <div className="card">
+            <div className="card-header">
+              <div>
+                <h2 className="card-title">Published</h2>
+                <p className="card-subtitle">
+                  {resources.length} {resources.length === 1 ? "resource" : "resources"}
+                </p>
+              </div>
+            </div>
+            {resourcesState.error && (
+              <div className="alert alert-danger" role="alert">
+                {resourcesState.error}
+              </div>
+            )}
+            {resourcesState.loading ? (
+              <div className="hub__loading hub__loading--inline">
+                <span className="spinner" aria-hidden="true" />
+                Loading…
+              </div>
+            ) : resources.length === 0 ? (
+              !resourcesState.error && (
+                <div className="empty-state">
+                  <span className="empty-state__icon" aria-hidden="true">
+                    <BookOpen size={22} />
+                  </span>
+                  <p className="empty-state__title">Nothing published yet</p>
+                  <p className="empty-state__text">
+                    Until you add one, students see Mentovya's built-in guides.
+                  </p>
+                </div>
+              )
+            ) : (
+              <ul className="hub-resources">
+                {resources.map((resource) => (
+                  <li key={resource._id} className="hub-resource">
+                    <div className="hub-resource__body">
+                      <div className="hub-resource__title">
+                        <h3>{resource.title}</h3>
+                        <span className="badge badge-primary">{resource.category}</span>
+                      </div>
+                      {resource.description && <p>{resource.description}</p>}
+                      <p className="hub-resource__meta">
+                        {resource.createdBy?.name ? `${resource.createdBy.name} · ` : ""}
+                        {resource.createdAt && formatDate(resource.createdAt)}
+                        {resource.link && (
+                          <>
+                            {" · "}
+                            <a href={resource.link} target="_blank" rel="noopener noreferrer">
+                              Open link
+                              <span className="visually-hidden"> for {resource.title} (opens in a new tab)</span>
+                              <ArrowUpRight size={12} aria-hidden="true" />
+                            </a>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-icon btn-sm btn-danger-text"
+                      aria-label={`Delete ${resource.title}`}
+                      onClick={() => setPendingDelete(resource)}
+                    >
+                      <Trash2 size={16} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+      )}
+
+      {activeTab === "students" && (
+        <section id="panel-students" role="tabpanel" aria-labelledby="tab-students" className="hub__panel">
+          <div className="card card--flush">
+            <div className="card-header hub__table-header">
+              <div>
+                <h2 className="card-title">Students</h2>
+                <p className="card-subtitle">
+                  You can see a student's mood only if they've turned on sharing and marked the
+                  check-in as shared.
+                </p>
               </div>
               <button
                 type="button"
-                className="btn btn-secondary"
+                className="btn btn-secondary btn-sm"
                 onClick={refreshStudents}
-                disabled={studentsLoading}
+                disabled={studentsState.loading}
               >
-                <FiRefreshCw /> Refresh status
+                <RefreshCw size={14} aria-hidden="true" />
+                Refresh
               </button>
             </div>
-            <p className="body-sm text-muted" style={{ marginBottom: "1rem" }}>
-              Mood details are available only when a student enables sharing in
-              their profile (or has active sharing consent) and marks individual
-              check-ins to share. Refresh after a student changes their sharing
-              settings.
-            </p>
-            {studentsError && (
-              <div className="alert alert-error" role="alert">
-                {studentsError}
+
+            {studentsState.error && (
+              <div className="alert alert-danger hub__table-alert" role="alert">
+                {studentsState.error}
               </div>
             )}
-            {studentsLoading ? (
-              <div className="text-center" style={{ padding: "2rem" }}>
-                <div className="loading-spinner" style={{ margin: "0 auto" }} />
+
+            {studentsState.loading && students.length === 0 ? (
+              <div className="hub__loading hub__loading--inline">
+                <span className="spinner" aria-hidden="true" />
+                Loading students…
               </div>
-            ) : students.length > 0 ? (
-              <div className="support-requests">
-                {students.map((student) => {
-                  const latestMood = student.latestSharedMood;
-                  return (
-                    <div key={student._id} className="support-request-item">
-                      <div className="support-request-header">
-                        <div>
-                          <h3 className="support-request-title">
-                            {student.name}
-                          </h3>
-                          <p className="support-request-meta">
-                            {student.email}
-                          </p>
-                        </div>
-                        <span
-                          className={`badge badge-${
-                            student.isActive ? "success" : "warning"
-                          }`}
-                        >
-                          {student.isActive ? "Active" : "Inactive"}
-                        </span>
-                      </div>
-                      <p className="support-request-description">
-                        <strong>Latest shared mood:</strong>{" "}
-                        {!student.canViewMood
-                          ? "Private"
-                          : latestMood
-                            ? `${moodLabels[latestMood.mood]} · ${new Date(latestMood.date).toLocaleDateString()}`
-                            : "No shared check-ins"}
-                      </p>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={() => handleStudentHistory(student)}
-                        disabled={historyLoading}
-                      >
-                        {studentHistory?.student?._id === student._id
-                          ? "Hide mood history"
-                          : "View mood history"}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              !studentsError && (
-                <p className="body-sm text-muted">No students found.</p>
+            ) : students.length === 0 ? (
+              !studentsState.error && (
+                <div className="empty-state">
+                  <p className="empty-state__title">No students yet</p>
+                </div>
               )
+            ) : (
+              <div className="table-container hub__table">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Student</th>
+                      <th scope="col">Account</th>
+                      <th scope="col">Mood sharing</th>
+                      <th scope="col">Latest shared check-in</th>
+                      <th scope="col">
+                        <span className="visually-hidden">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {students.map((student) => {
+                      const latest = student.latestSharedMood;
+                      return (
+                        <tr key={student._id}>
+                          <td>
+                            <div className="hub__student">
+                              <strong>{student.name}</strong>
+                              <span>{student.email}</span>
+                            </div>
+                          </td>
+                          <td>
+                            <span className={`badge ${student.isActive ? "badge-success" : ""}`}>
+                              {student.isActive ? "Active" : "Inactive"}
+                            </span>
+                          </td>
+                          <td>
+                            {student.canViewMood ? (
+                              <span className="badge badge-primary">Sharing</span>
+                            ) : (
+                              <span className="hub__private">
+                                <Lock size={12} aria-hidden="true" />
+                                Private
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            {!student.canViewMood ? (
+                              <span className="text-muted">–</span>
+                            ) : latest ? (
+                              <div className="hub__latest">
+                                <MoodLabel value={latest.mood} />
+                                <span>{formatDate(latest.date)}</span>
+                              </div>
+                            ) : (
+                              <span className="text-muted">None shared yet</span>
+                            )}
+                          </td>
+                          <td className="hub__row-action">
+                            {student.canViewMood && (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => openHistory(student)}
+                              >
+                                View history
+                                <span className="visually-hidden"> for {student.name}</span>
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
-
-          {historyError && (
-            <div className="alert alert-error" role="alert">
-              {historyError}
-            </div>
-          )}
-          {historyLoading && (
-            <div className="card text-center" style={{ padding: "2rem" }}>
-              <div className="loading-spinner" style={{ margin: "0 auto" }} />
-            </div>
-          )}
-          {studentHistory && (
-            <div className="card">
-              <div className="card-header">
-                <h3 className="card-title">
-                  Mood history: {studentHistory.student.name}
-                </h3>
-              </div>
-              {studentHistory.canViewMood ? (
-                studentHistory.entries.length > 0 ? (
-                  <div className="support-requests">
-                    {studentHistory.entries.map((entry) => (
-                      <div key={entry._id} className="support-request-item">
-                        <p>
-                          <strong>
-                            {moodLabels[entry.mood]}
-                          </strong>
-                          {" · "}
-                          {new Date(entry.date).toLocaleString()}
-                        </p>
-                        {entry.note && (
-                          <p className="support-request-description">
-                            {entry.note}
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="body-sm text-muted">
-                    This student has not marked any check-ins to share.
-                  </p>
-                )
-              ) : (
-                <p className="body-sm text-muted">
-                  This student has not enabled counselor access to their mood
-                  data.
-                </p>
-              )}
-            </div>
-          )}
-        </div>
+        </section>
       )}
-    </>
+
+      <Modal
+        open={Boolean(historyFor)}
+        onClose={() => setHistoryFor(null)}
+        title={historyFor ? `Mood history: ${historyFor.name}` : ""}
+        description="Check-ins this student chose to share, most recent first."
+        footer={
+          <button type="button" className="btn btn-primary" onClick={() => setHistoryFor(null)}>
+            Done
+          </button>
+        }
+      >
+        {historyState.loading ? (
+          <div className="hub__loading hub__loading--inline">
+            <span className="spinner" aria-hidden="true" />
+            Loading…
+          </div>
+        ) : historyState.error ? (
+          <div className="alert alert-danger" role="alert">
+            {historyState.error}
+          </div>
+        ) : history && !history.canViewMood ? (
+          <p>This student hasn't turned on mood sharing.</p>
+        ) : history?.entries?.length ? (
+          <ul className="hub-history">
+            {history.entries.map((entry) => (
+              <li key={entry._id}>
+                <div className="hub-history__head">
+                  <MoodLabel value={entry.mood} />
+                  <time dateTime={entry.date}>{formatDate(entry.date, true)}</time>
+                </div>
+                {entry.note && <p>{entry.note}</p>}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          history && <p>This student hasn't shared any check-ins yet.</p>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(pendingDelete)}
+        onClose={() => !deleting && setPendingDelete(null)}
+        dismissible={!deleting}
+        size="sm"
+        title="Delete this resource?"
+        description={
+          pendingDelete ? `"${pendingDelete.title}" will be removed from the student library.` : ""
+        }
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setPendingDelete(null)}
+              disabled={deleting}
+            >
+              Cancel
+            </button>
+            <button type="button" className="btn btn-danger" onClick={confirmDelete} disabled={deleting}>
+              {deleting ? "Deleting…" : "Delete"}
+            </button>
+          </>
+        }
+      />
+
+      {toastNode}
+    </div>
   );
 };
 
