@@ -1,325 +1,333 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { motion } from "framer-motion";
+import { useState } from "react";
 import {
-  ArrowRight,
-  Activity,
-  NotebookPen,
-  MessageCircle,
-  ClipboardList,
-  Wind,
-  LifeBuoy,
-  ShieldCheck,
-  EyeOff,
-  Download,
-  CheckCircle2,
-} from "lucide-react";
+  FiHeart,
+  FiArrowRight,
+  FiActivity,
+  FiMessageCircle,
+  FiBook,
+  FiSun,
+} from "react-icons/fi";
+import Scene3D from "../components/3d/Scene3D";
+import MentalWellnessScene from "../components/3d/MentalWellnessScene";
+import "../styles/mentovya.css";
 import "./LandingPage.css";
-
-const FEATURES = [
-  {
-    icon: Activity,
-    title: "Mood tracking",
-    text: "Log how you feel in seconds and see patterns build up over weeks and months.",
-  },
-  {
-    icon: NotebookPen,
-    title: "Private journal",
-    text: "Write freely. Your journal is visible only to you, with tags and mood context.",
-  },
-  {
-    icon: ClipboardList,
-    title: "Self-assessments",
-    text: "Take validated screenings such as PHQ-9 and GAD-7 and keep a history of results.",
-  },
-  {
-    icon: MessageCircle,
-    title: "AI companion",
-    text: "A supportive conversation partner, with built-in safety checks and crisis resources.",
-  },
-  {
-    icon: Wind,
-    title: "Guided breathing",
-    text: "Short, paced breathing exercises to steady yourself before an exam or after a long day.",
-  },
-  {
-    icon: LifeBuoy,
-    title: "Counselor support",
-    text: "Request a session with a campus counselor and choose how you would like to meet.",
-  },
-];
-
-const STEPS = [
-  {
-    title: "Check in",
-    text: "Record your mood or write a short journal entry. It takes less than a minute.",
-  },
-  {
-    title: "Understand your patterns",
-    text: "Weekly insights show trends, triggers and what tends to help you.",
-  },
-  {
-    title: "Get the right support",
-    text: "Use self-guided tools, or reach a counselor when you need a person.",
-  },
-];
-
-const PRIVACY_POINTS = [
-  { icon: EyeOff, text: "Your journal is never shared with counselors." },
-  { icon: ShieldCheck, text: "Mood sharing is opt-in and can be withdrawn at any time." },
-  { icon: Download, text: "Export your data or request account deletion from settings." },
-];
-
-const PREVIEW_WEEK = [
-  { day: "Mon", value: 3 },
-  { day: "Tue", value: 2 },
-  { day: "Wed", value: 3 },
-  { day: "Thu", value: 4 },
-  { day: "Fri", value: 4 },
-  { day: "Sat", value: 5 },
-  { day: "Sun", value: 4 },
-];
-
-const ProductPreview = () => (
-  <div className="preview" aria-hidden="true">
-    <div className="preview__bar">
-      <span />
-      <span />
-      <span />
-    </div>
-    <div className="preview__body">
-      <div className="preview__header">
-        <div>
-          <p className="preview__eyebrow">Today</p>
-          <p className="preview__title">How are you feeling?</p>
-        </div>
-        <span className="preview__chip">3-day streak</span>
-      </div>
-
-      <div className="preview__moods">
-        {["Very sad", "Sad", "Okay", "Happy", "Very happy"].map((label, index) => (
-          <div key={label} className={`preview__mood ${index === 3 ? "is-selected" : ""}`}>
-            <span className="preview__mood-dot" style={{ background: `var(--mood-${index + 1})` }} />
-            {label}
-          </div>
-        ))}
-      </div>
-
-      <div className="preview__card">
-        <div className="preview__card-head">
-          <p className="preview__card-title">This week</p>
-          <p className="preview__card-meta">Average 3.6 / 5</p>
-        </div>
-        <div className="preview__chart">
-          {PREVIEW_WEEK.map((d) => (
-            <div key={d.day} className="preview__col">
-              <div className="preview__track">
-                <div
-                  className={`preview__fill ${d.day === "Sun" ? "is-today" : ""}`}
-                  style={{ height: `${d.value * 20}%` }}
-                />
-              </div>
-              <span className="preview__day">{d.day}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="preview__suggestion">
-        <Wind size={16} />
-        <div>
-          <p className="preview__suggestion-title">Suggested: 4-7-8 breathing</p>
-          <p className="preview__suggestion-text">3 minutes · helps before sleep</p>
-        </div>
-      </div>
-    </div>
-  </div>
-);
 
 const LandingPage = () => {
   const { user } = useAuth();
-  const homePath = user?.role === "counselor" ? "/admin" : "/dashboard";
-  const year = new Date().getFullYear();
+  const [show3D, setShow3D] = useState(true);
+
+  const fadeIn = {
+    initial: { opacity: 0, y: 20 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.6 },
+  };
+
+  const staggerContainer = {
+    animate: {
+      transition: {
+        staggerChildren: 0.1,
+      },
+    },
+  };
 
   return (
-    <div className="landing">
-      <header className="landing-nav">
-        <div className="landing-container landing-nav__inner">
-          <Link to="/" className="brand">
-            <span className="brand__mark" aria-hidden="true">M</span>
-            <span className="brand__name">Mentovya</span>
-          </Link>
+    <div className="landing-page">
+      {/* Navigation */}
+      <nav className="landing-nav">
+        <div className="container">
+          <div className="nav-content">
+            <motion.div
+              className="logo"
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.5 }}
+            >
+              <FiHeart className="logo-icon" />
+              <span className="logo-text">Mentovya</span>
+            </motion.div>
 
-          <nav className="landing-nav__links" aria-label="Sections">
-            <a href="#features">Features</a>
-            <a href="#how-it-works">How it works</a>
-            <a href="#privacy">Privacy</a>
-          </nav>
-
-          <div className="landing-nav__actions">
-            {!user ? (
-              <>
-                <Link to="/login" className="btn btn-ghost">
-                  Sign in
+            <motion.div
+              className="nav-actions"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.5, delay: 0.2 }}
+            >
+              {!user ? (
+                <>
+                  <Link to="/login" className="btn btn-ghost">
+                    Sign In
+                  </Link>
+                  <Link to="/register" className="btn btn-primary">
+                    Get Started
+                  </Link>
+                </>
+              ) : (
+                <Link to="/dashboard" className="btn btn-primary">
+                  Go to Dashboard
                 </Link>
-                <Link to="/register" className="btn btn-primary">
-                  Get started
-                </Link>
-              </>
-            ) : (
-              <Link to={homePath} className="btn btn-primary">
-                Go to dashboard
-              </Link>
-            )}
+              )}
+            </motion.div>
           </div>
         </div>
-      </header>
+      </nav>
 
-      <main>
-        <section className="landing-hero">
-          <div className="landing-container landing-hero__grid">
-            <div className="landing-hero__content">
-              <p className="landing-eyebrow">Student mental wellbeing platform</p>
-              <h1 className="landing-hero__title">
-                Support for your mental wellbeing, whenever you need it.
-              </h1>
-              <p className="landing-hero__subtitle">
-                Mentovya brings mood tracking, journaling, self-assessments and access to
-                campus counselors together in one private, easy-to-use space.
-              </p>
+      {/* Hero Section */}
+      <section className="hero-section">
+        <div className="container">
+          <div className="hero-grid">
+            <motion.div
+              className="hero-content"
+              initial="initial"
+              animate="animate"
+              variants={staggerContainer}
+            >
+              <motion.div className="hero-badge" variants={fadeIn}>
+                <FiSun size={16} />
+                <span>Welcome to Mentovya</span>
+              </motion.div>
 
-              <div className="landing-hero__actions">
+              <motion.h1 className="hero-title" variants={fadeIn}>
+                Your mind deserves
+                <br />
+                <span className="hero-highlight">a little more care.</span>
+              </motion.h1>
+
+              <motion.p className="hero-subtitle" variants={fadeIn}>
+                A safe space to pause, reflect and find your balance. Join
+                thousands of students building healthier minds.
+              </motion.p>
+
+              <motion.div className="hero-actions" variants={fadeIn}>
                 {!user ? (
                   <>
                     <Link to="/register" className="btn btn-primary btn-lg">
-                      Create free account <ArrowRight size={18} />
+                      Start Your Journey <FiArrowRight />
                     </Link>
-                    <Link to="/login" className="btn btn-secondary btn-lg">
-                      Sign in
+                    <Link to="/login" className="btn btn-outline btn-lg">
+                      Explore Wellness
                     </Link>
                   </>
                 ) : (
-                  <Link to={homePath} className="btn btn-primary btn-lg">
-                    Go to dashboard <ArrowRight size={18} />
+                  <Link to="/dashboard" className="btn btn-primary btn-lg">
+                    Go to Dashboard <FiArrowRight />
                   </Link>
                 )}
+              </motion.div>
+
+              {/* Floating Insight Cards */}
+              <motion.div
+                className="insight-cards"
+                variants={fadeIn}
+                transition={{ delay: 0.8 }}
+              >
+                <div className="insight-card glass-card">
+                  <div className="insight-icon">
+                    <FiActivity />
+                  </div>
+                  <div>
+                    <div className="insight-value">1,234</div>
+                    <div className="insight-label">Mood entries tracked</div>
+                  </div>
+                </div>
+
+                <div className="insight-card glass-card">
+                  <div className="insight-icon calm">
+                    <FiHeart />
+                  </div>
+                  <div>
+                    <div className="insight-value">87%</div>
+                    <div className="insight-label">Feel more balanced</div>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+
+            {/* Mental Wellness 3D Visualization */}
+            <motion.div
+              className="hero-visual"
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.8, delay: 0.3 }}
+            >
+              <div className="orb-container">
+                {show3D ? (
+                  <Scene3D>
+                    <MentalWellnessScene />
+                  </Scene3D>
+                ) : (
+                  <div style={{
+                    width: '100%',
+                    height: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '1rem'
+                  }}>
+                    <div style={{ fontSize: '6rem' }}>🧠💜</div>
+                    <p style={{
+                      color: 'var(--navy)',
+                      fontSize: '1.125rem',
+                      textAlign: 'center',
+                      maxWidth: '300px'
+                    }}>
+                      Your mental wellness journey starts here
+                    </p>
+                  </div>
+                )}
               </div>
-
-              <ul className="landing-hero__trust">
-                <li>
-                  <CheckCircle2 size={16} /> Private by default
-                </li>
-                <li>
-                  <CheckCircle2 size={16} /> You control what you share
-                </li>
-                <li>
-                  <CheckCircle2 size={16} /> Free for students
-                </li>
-              </ul>
-            </div>
-
-            <div className="landing-hero__visual">
-              <ProductPreview />
-            </div>
+              <div className="orb-glow"></div>
+            </motion.div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section className="landing-section" id="features">
-          <div className="landing-container">
-            <div className="landing-section__header">
-              <p className="landing-eyebrow">Features</p>
-              <h2 className="landing-section__title">Everything in one place</h2>
-              <p className="landing-section__subtitle">
-                Practical tools for everyday wellbeing, and a clear path to professional
-                support when you need it.
+      {/* Features Section */}
+      <section className="features-section">
+        <div className="container">
+          <motion.div
+            className="section-header"
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6 }}
+          >
+            <h2 className="heading-xl">Everything you need to thrive</h2>
+            <p className="body-lg text-muted">
+              Thoughtfully designed tools for your mental wellness journey
+            </p>
+          </motion.div>
+
+          <div className="features-grid">
+            <motion.div
+              className="feature-card glass-card-lg"
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.5, delay: 0.1 }}
+            >
+              <div className="feature-icon lavender">
+                <FiMessageCircle size={28} />
+              </div>
+              <h3 className="heading-sm">AI Wellness Companion</h3>
+              <p className="body-md text-muted">
+                Talk it out with our empathetic AI assistant. Available 24/7 to
+                listen, support, and guide you through challenges.
               </p>
-            </div>
+              <div className="feature-link">
+                <span>Learn more</span>
+                <FiArrowRight />
+              </div>
+            </motion.div>
 
-            <div className="feature-grid">
-              {FEATURES.map(({ icon: Icon, title, text }) => (
-                <article key={title} className="feature">
-                  <span className="feature__icon">
-                    <Icon size={20} />
-                  </span>
-                  <h3 className="feature__title">{title}</h3>
-                  <p className="feature__text">{text}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="landing-section landing-section--muted" id="how-it-works">
-          <div className="landing-container">
-            <div className="landing-section__header">
-              <p className="landing-eyebrow">How it works</p>
-              <h2 className="landing-section__title">Small steps, every day</h2>
-            </div>
-
-            <ol className="steps">
-              {STEPS.map((step, index) => (
-                <li key={step.title} className="step">
-                  <span className="step__number">{index + 1}</span>
-                  <h3 className="step__title">{step.title}</h3>
-                  <p className="step__text">{step.text}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        <section className="landing-section" id="privacy">
-          <div className="landing-container privacy-block">
-            <div>
-              <p className="landing-eyebrow">Privacy</p>
-              <h2 className="landing-section__title">Your data stays yours</h2>
-              <p className="landing-section__subtitle">
-                Mentovya is built around consent. You decide what, if anything, is shared
-                with your counselor.
+            <motion.div
+              className="feature-card glass-card-lg"
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.5, delay: 0.2 }}
+            >
+              <div className="feature-icon sage">
+                <FiActivity size={28} />
+              </div>
+              <h3 className="heading-sm">Mood Tracking</h3>
+              <p className="body-md text-muted">
+                Understand your emotional patterns with beautiful visualizations
+                and insights. One check-in at a time.
               </p>
-            </div>
-            <ul className="privacy-list">
-              {PRIVACY_POINTS.map(({ icon: Icon, text }) => (
-                <li key={text}>
-                  <span className="privacy-list__icon">
-                    <Icon size={18} />
-                  </span>
-                  {text}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+              <div className="feature-link">
+                <span>Learn more</span>
+                <FiArrowRight />
+              </div>
+            </motion.div>
 
-        <section className="landing-cta">
-          <div className="landing-container landing-cta__inner">
-            <div>
-              <h2 className="landing-cta__title">Start looking after your wellbeing today</h2>
-              <p className="landing-cta__text">It takes less than a minute to create an account.</p>
-            </div>
+            <motion.div
+              className="feature-card glass-card-lg"
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.5, delay: 0.3 }}
+            >
+              <div className="feature-icon peach">
+                <FiSun size={28} />
+              </div>
+              <h3 className="heading-sm">Breathing Exercises</h3>
+              <p className="body-md text-muted">
+                Find calm in moments of stress. Guided breathing exercises with
+                immersive 3D visualizations.
+              </p>
+              <div className="feature-link">
+                <span>Learn more</span>
+                <FiArrowRight />
+              </div>
+            </motion.div>
+
+            <motion.div
+              className="feature-card glass-card-lg"
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.5, delay: 0.4 }}
+            >
+              <div className="feature-icon navy">
+                <FiBook size={28} />
+              </div>
+              <h3 className="heading-sm">Wellness Library</h3>
+              <p className="body-md text-muted">
+                Curated resources on stress management, anxiety, relationships,
+                and more. Knowledge that empowers.
+              </p>
+              <div className="feature-link">
+                <span>Learn more</span>
+                <FiArrowRight />
+              </div>
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
+      {/* CTA Section */}
+      <section className="cta-section">
+        <div className="container">
+          <motion.div
+            className="cta-card glass-card-lg"
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6 }}
+          >
+            <h2 className="heading-xl">Ready to start your wellness journey?</h2>
+            <p className="body-lg text-muted">
+              Join a community of students prioritizing their mental health
+            </p>
             {!user ? (
-              <Link to="/register" className="btn btn-lg landing-cta__button">
-                Create free account <ArrowRight size={18} />
+              <Link to="/register" className="btn btn-primary btn-lg">
+                Get Started Free <FiArrowRight />
               </Link>
             ) : (
-              <Link to={homePath} className="btn btn-lg landing-cta__button">
-                Go to dashboard <ArrowRight size={18} />
+              <Link to="/dashboard" className="btn btn-primary btn-lg">
+                Go to Dashboard <FiArrowRight />
               </Link>
             )}
-          </div>
-        </section>
-      </main>
+          </motion.div>
+        </div>
+      </section>
 
+      {/* Footer */}
       <footer className="landing-footer">
-        <div className="landing-container landing-footer__inner">
-          <div className="brand">
-            <span className="brand__mark" aria-hidden="true">M</span>
-            <span className="brand__name">Mentovya</span>
+        <div className="container">
+          <div className="footer-content">
+            <div className="footer-brand">
+              <FiHeart className="logo-icon" />
+              <span className="logo-text">Mentovya</span>
+            </div>
+            <p className="body-sm text-muted">
+              &copy; 2024 Mentovya. Your mental health matters.
+            </p>
           </div>
-          <p className="landing-footer__note">
-            Mentovya is not an emergency service. If you or someone else is in immediate
-            danger, contact your local emergency number.
-          </p>
-          <p className="landing-footer__copy">&copy; {year} Mentovya</p>
         </div>
       </footer>
     </div>

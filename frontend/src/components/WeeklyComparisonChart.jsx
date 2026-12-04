@@ -1,71 +1,77 @@
-import { useMemo } from "react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { format, startOfWeek, endOfWeek, subWeeks, isWithinInterval } from "date-fns";
-import ChartTooltip from "./charts/ChartTooltip";
-import { CHART, axisProps, gridProps, getMood } from "../theme/chartTheme";
 
-/** Average mood for each of the last `weeks` calendar weeks (Mon–Sun). */
-const WeeklyComparisonChart = ({ entries = [], weeks = 4, height = 260 }) => {
-  const data = useMemo(() => {
-    const now = new Date();
-    return Array.from({ length: weeks }, (_, idx) => {
-      const offset = weeks - 1 - idx;
-      const start = startOfWeek(subWeeks(now, offset), { weekStartsOn: 1 });
-      const end = endOfWeek(subWeeks(now, offset), { weekStartsOn: 1 });
-      const moods = entries
-        .filter((entry) => isWithinInterval(new Date(entry.date), { start, end }))
-        .map((entry) => entry.mood);
-      return {
-        label: format(start, "MMM d"),
-        range: `${offset === 0 ? "This week" : `Week of ${format(start, "MMM d")}`} (${format(start, "MMM d")} – ${format(end, "MMM d")})`,
-        avgMood: moods.length ? Number((moods.reduce((s, m) => s + m, 0) / moods.length).toFixed(1)) : null,
-        entries: moods.length,
-      };
-    });
-  }, [entries, weeks]);
-
-  if (!data.some((d) => d.avgMood != null)) {
-    return <div className="chart-empty">No check-ins in the last {weeks} weeks.</div>;
+const WeeklyComparisonChart = ({ entries }) => {
+  if (!entries || entries.length === 0) {
+    return null;
   }
 
+  const getWeeklyData = () => {
+    const weeks = [];
+    const now = new Date();
+
+    for (let i = 3; i >= 0; i--) {
+      const weekStart = startOfWeek(subWeeks(now, i), { weekStartsOn: 1 });
+      const weekEnd = endOfWeek(subWeeks(now, i), { weekStartsOn: 1 });
+
+      const weekEntries = entries.filter((entry) => {
+        const entryDate = new Date(entry.date);
+        return isWithinInterval(entryDate, { start: weekStart, end: weekEnd });
+      });
+
+      const avgMood =
+        weekEntries.length > 0
+          ? weekEntries.reduce((sum, entry) => sum + entry.mood, 0) / weekEntries.length
+          : 0;
+
+      weeks.push({
+        week: `Week ${4 - i}`,
+        dateRange: `${format(weekStart, "MMM dd")} - ${format(weekEnd, "MMM dd")}`,
+        avgMood: parseFloat(avgMood.toFixed(2)),
+        entries: weekEntries.length,
+      });
+    }
+
+    return weeks;
+  };
+
+  const data = getWeeklyData();
+
+  const CustomTooltip = ({ active, payload }) => {
+    if (active && payload && payload[0]) {
+      const data = payload[0].payload;
+      return (
+        <div className="chart-tooltip">
+          <p className="tooltip-label">{data.week}</p>
+          <p className="tooltip-date">{data.dateRange}</p>
+          <p className="tooltip-value">
+            <strong>Avg Mood:</strong> {data.avgMood.toFixed(1)} / 5.0
+          </p>
+          <p className="tooltip-entries">{data.entries} entries</p>
+        </div>
+      );
+    }
+    return null;
+  };
+
   return (
-    <ResponsiveContainer width="100%" height={height} minWidth={0}>
-      <BarChart data={data} margin={{ top: 20, right: 8, left: -20, bottom: 0 }}>
-        <CartesianGrid {...gridProps} />
-        <XAxis dataKey="label" {...axisProps} />
-        <YAxis domain={[0, 5]} ticks={[0, 1, 2, 3, 4, 5]} {...axisProps} axisLine={false} />
-        <Tooltip
-          cursor={{ fill: CHART.grid, opacity: 0.4 }}
-          content={
-            <ChartTooltip
-              titleKey="range"
-              render={(d) =>
-                d.avgMood == null ? (
-                  "No check-ins"
-                ) : (
-                  <>
-                    <strong>{d.avgMood.toFixed(1)} / 5</strong> · {getMood(d.avgMood).label}
-                    <br />
-                    {d.entries} check-in{d.entries === 1 ? "" : "s"}
-                  </>
-                )
-              }
-            />
-          }
-        />
-        <Bar dataKey="avgMood" fill={CHART.primary} radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={false}>
-          <LabelList
-            dataKey="avgMood"
-            formatter={(v) => (v == null ? "" : Number(v).toFixed(1))}
-            position="top"
-            offset={6}
-            fill={CHART.text}
-            fontSize={12}
-            fontWeight={500}
-          />
-        </Bar>
-      </BarChart>
-    </ResponsiveContainer>
+    <div className="weekly-comparison-chart">
+      <ResponsiveContainer width="100%" height={300}>
+        <BarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+          <defs>
+            <linearGradient id="weeklyGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="#43E97B" stopOpacity={0.9} />
+              <stop offset="95%" stopColor="#38F9D7" stopOpacity={0.7} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
+          <XAxis dataKey="week" tick={{ fontSize: 12 }} />
+          <YAxis domain={[0, 5]} ticks={[1, 2, 3, 4, 5]} tick={{ fontSize: 12 }} />
+          <Tooltip content={<CustomTooltip />} />
+          <Bar dataKey="avgMood" fill="url(#weeklyGradient)" radius={[8, 8, 0, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
   );
 };
 

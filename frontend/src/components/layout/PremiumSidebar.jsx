@@ -1,145 +1,188 @@
 import { Link, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard,
+  Home,
   Activity,
-  NotebookPen,
-  BarChart3,
-  Wind,
-  ClipboardList,
-  MessageCircle,
   BookOpen,
-  LifeBuoy,
+  MessageSquare,
   User,
-  ShieldCheck,
+  Shield,
   Lock,
-  Users,
+  ClipboardList,
+  Menu,
   X,
+  ChevronRight,
+  ChevronLeft,
+  Sparkles,
+  Users,
+  Wind,
+  BarChart2,
+  BookHeart,
 } from "lucide-react";
 import "./PremiumSidebar.css";
 
-const STUDENT_NAV = [
-  {
-    title: "Overview",
-    items: [{ path: "/dashboard", label: "Dashboard", icon: LayoutDashboard }],
-  },
-  {
-    title: "Wellbeing",
-    items: [
-      { path: "/mood", label: "Mood tracker", icon: Activity },
-      { path: "/journal", label: "Journal", icon: NotebookPen },
-      { path: "/analytics", label: "Analytics", icon: BarChart3 },
-      { path: "/breathing", label: "Breathing", icon: Wind },
-      { path: "/assessments", label: "Assessments", icon: ClipboardList, match: "/assessments" },
-    ],
-  },
-  {
-    title: "Support",
-    items: [
-      { path: "/ai-chat", label: "AI companion", icon: MessageCircle },
-      { path: "/resources", label: "Resources", icon: BookOpen },
-      { path: "/support", label: "Talk to a counselor", icon: LifeBuoy },
-    ],
-  },
-  {
-    title: "Account",
-    items: [
-      { path: "/profile", label: "Profile", icon: User },
-      { path: "/consent", label: "Consent", icon: ShieldCheck },
-      { path: "/privacy", label: "Privacy", icon: Lock },
-    ],
-  },
-];
-
-const COUNSELOR_NAV = [
-  {
-    title: "Workspace",
-    items: [
-      { path: "/admin", label: "Counselor hub", icon: Users },
-      { path: "/resources", label: "Resources", icon: BookOpen },
-    ],
-  },
-];
-
-const PremiumSidebar = ({ isOpen, isMobile, toggleSidebar, userRole = "student" }) => {
+const PremiumSidebar = ({ isOpen, toggleSidebar, userRole = "student" }) => {
   const location = useLocation();
-  const sections = userRole === "counselor" ? COUNSELOR_NAV : STUDENT_NAV;
-  const homePath = userRole === "counselor" ? "/admin" : "/dashboard";
-  const expanded = isMobile || isOpen;
 
-  const isActive = (item) =>
-    item.match
-      ? location.pathname.startsWith(item.match)
-      : location.pathname === item.path;
+  const studentMenuItems = [
+    { path: "/dashboard",  label: "Home",           icon: Home,          badge: null   },
+    { path: "/journal",    label: "Private Journal",icon: BookHeart,     badge: "Private" },
+    { path: "/mood",       label: "Mood Tracker",   icon: Activity,      badge: null   },
+    { path: "/analytics",  label: "Analytics",      icon: BarChart2,     badge: "New"  },
+    { path: "/breathing",  label: "Breathing",      icon: Wind,          badge: "Calm" },
+    { path: "/assessments",label: "Assessments",    icon: ClipboardList, badge: null   },
+    { path: "/ai-chat",    label: "AI Companion",   icon: Sparkles,      badge: "New"  },
+    { path: "/resources",  label: "Resources",      icon: BookOpen,      badge: null   },
+    { path: "/support",    label: "Support",        icon: MessageSquare, badge: null   },
+  ];
+
+  const counselorMenuItems = [
+    { path: "/admin", label: "Counselor Hub", icon: Users, badge: null },
+    { path: "/resources", label: "Resources", icon: BookOpen, badge: null },
+  ];
+
+  const menuItems =
+    userRole === "counselor" ? counselorMenuItems : studentMenuItems;
+
+  const availableSettingsItems =
+    userRole === "counselor"
+      ? []
+      : [{ path: "/profile", label: "My Profile", icon: User },
+        { path: "/consent", label: "Consent", icon: Shield },
+        { path: "/privacy", label: "Privacy", icon: Lock }];
+
+  const isActive = (path) => location.pathname === path;
 
   return (
     <>
-      {isMobile && isOpen && (
-        <div className="sidebar-backdrop" onClick={toggleSidebar} aria-hidden="true" />
+      {/* Mobile Overlay */}
+      {isOpen && (
+        <div className="premium-sidebar-overlay" onClick={toggleSidebar} />
       )}
 
-      <aside
-        className={`sidebar ${expanded ? "is-expanded" : "is-collapsed"} ${
-          isMobile ? "is-drawer" : ""
-        } ${isMobile && isOpen ? "is-open" : ""}`}
-        aria-label="Main navigation"
-      >
-        <div className="sidebar__brand">
-          <Link to={homePath} className="brand" title="Mentovya">
-            <span className="brand__mark" aria-hidden="true">M</span>
-            {expanded && <span className="brand__name">Mentovya</span>}
-          </Link>
-          {isMobile && (
+      {/* Sidebar */}
+      <aside className={`premium-sidebar ${isOpen ? "open" : "closed"}`}>
+        {/* Floating Rail Toggle Button (Always visible on the border) */}
+        <button
+          className="sidebar-rail-toggle"
+          onClick={toggleSidebar}
+          aria-label={isOpen ? "Collapse sidebar" : "Expand sidebar"}
+          title={isOpen ? "Collapse sidebar" : "Expand sidebar"}
+        >
+          {isOpen ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
+        </button>
+
+        {/* Header with Branding */}
+        <div className="premium-sidebar-header">
+          {isOpen ? (
+            <>
+              <div className="sidebar-brand">
+                <div className="brand-logo">
+                  <Sparkles className="brand-icon" />
+                </div>
+                <div className="brand-text">
+                  <h1 className="brand-name">Mentovya</h1>
+                  <p className="brand-tagline">Your wellness journey</p>
+                </div>
+              </div>
+              <button
+                className="sidebar-toggle-btn"
+                onClick={toggleSidebar}
+                aria-label="Collapse sidebar"
+                title="Collapse sidebar"
+              >
+                <ChevronLeft size={18} />
+              </button>
+            </>
+          ) : (
             <button
-              type="button"
-              className="sidebar__close"
+              className="sidebar-expand-header-btn"
               onClick={toggleSidebar}
-              aria-label="Close navigation"
+              aria-label="Expand sidebar"
+              title="Click to expand sidebar"
             >
-              <X size={18} />
+              <div className="brand-logo mini">
+                <Sparkles className="brand-icon" />
+              </div>
             </button>
           )}
         </div>
 
-        <nav className="sidebar__nav">
-          {sections.map((section) => (
-            <div className="nav-group" key={section.title}>
-              {expanded ? (
-                <p className="nav-group__title">{section.title}</p>
-              ) : (
-                <div className="nav-group__divider" aria-hidden="true" />
-              )}
-              <ul className="nav-group__list">
-                {section.items.map((item) => {
+        {/* Navigation */}
+        <nav className="premium-sidebar-nav">
+          {/* Main Menu */}
+          <div className="nav-section">
+            {isOpen && (
+              <p className="nav-section-title">Main Navigation</p>
+            )}
+            <ul className="nav-list">
+              {menuItems.map((item) => {
+                const Icon = item.icon;
+                const active = isActive(item.path);
+                return (
+                  <li key={item.path}>
+                    <Link
+                      to={item.path}
+                      className={`nav-link ${active ? "active" : ""}`}
+                      title={!isOpen ? item.label : ""}
+                    >
+                      <div className="nav-link-content">
+                        <Icon className="nav-icon" size={22} />
+                        {isOpen && <span className="nav-label">{item.label}</span>}
+                      </div>
+                      {item.badge && isOpen && (
+                        <span className="nav-badge">{item.badge}</span>
+                      )}
+                      {active && <div className="active-indicator" />}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          {/* Settings Section */}
+          {availableSettingsItems.length > 0 && (
+            <div className="nav-section">
+              {isOpen && <p className="nav-section-title">Settings</p>}
+              <ul className="nav-list">
+                {availableSettingsItems.map((item) => {
                   const Icon = item.icon;
-                  const active = isActive(item);
+                  const active = isActive(item.path);
                   return (
                     <li key={item.path}>
                       <Link
                         to={item.path}
-                        className={`nav-item ${active ? "is-active" : ""}`}
-                        aria-current={active ? "page" : undefined}
-                        title={expanded ? undefined : item.label}
+                        className={`nav-link ${active ? "active" : ""}`}
+                        title={!isOpen ? item.label : ""}
                       >
-                        <Icon className="nav-item__icon" size={18} strokeWidth={1.9} />
-                        {expanded && <span className="nav-item__label">{item.label}</span>}
+                        <div className="nav-link-content">
+                          <Icon className="nav-icon" size={22} />
+                          {isOpen && <span className="nav-label">{item.label}</span>}
+                        </div>
+                        {active && <div className="active-indicator" />}
                       </Link>
                     </li>
                   );
                 })}
               </ul>
             </div>
-          ))}
+          )}
         </nav>
 
-        {expanded && userRole !== "counselor" && (
-          <div className="sidebar__footer">
-            <p className="sidebar__help-title">Need to talk now?</p>
-            <p className="sidebar__help-text">
-              If you are in crisis, contact local emergency services or a crisis helpline.
-            </p>
-            <Link to="/support" className="sidebar__help-link">
-              Request counselor support
-            </Link>
+        {/* Premium Footer */}
+        {isOpen && userRole === "student" && (
+          <div className="premium-sidebar-footer">
+            <div className="premium-promo-card">
+              <div className="promo-icon">✨</div>
+              <h4 className="promo-title">AI Powered Care</h4>
+              <p className="promo-text">
+                Personalized wellness insights & 24/7 confidential support
+              </p>
+              <Link to="/ai-chat" className="promo-btn">
+                <span>Talk to AI</span>
+                <ChevronRight size={16} />
+              </Link>
+            </div>
           </div>
         )}
       </aside>

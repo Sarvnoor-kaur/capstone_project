@@ -1,75 +1,71 @@
-import { useMemo } from "react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList } from "recharts";
-import ChartTooltip from "./charts/ChartTooltip";
-import { CHART, axisProps, gridProps, getMood } from "../theme/chartTheme";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
-const SLOTS = [
-  { label: "Morning", hours: "6 am – 12 pm", match: (h) => h >= 6 && h < 12 },
-  { label: "Afternoon", hours: "12 – 6 pm", match: (h) => h >= 12 && h < 18 },
-  { label: "Evening", hours: "6 – 10 pm", match: (h) => h >= 18 && h < 22 },
-  { label: "Night", hours: "10 pm – 6 am", match: (h) => h >= 22 || h < 6 },
-];
-
-/** Average mood by the time of day the check-in was made. */
-const TimeOfDayChart = ({ entries = [], height = 260 }) => {
-  const data = useMemo(
-    () =>
-      SLOTS.map((slot) => {
-        const moods = entries
-          .filter((entry) => slot.match(new Date(entry.date).getHours()))
-          .map((entry) => entry.mood);
-        return {
-          label: slot.label,
-          title: `${slot.label} (${slot.hours})`,
-          avgMood: moods.length ? Number((moods.reduce((s, m) => s + m, 0) / moods.length).toFixed(1)) : null,
-          entries: moods.length,
-        };
-      }),
-    [entries]
-  );
-
-  if (!data.some((d) => d.avgMood != null)) {
-    return <div className="chart-empty">No check-ins yet.</div>;
+const TimeOfDayChart = ({ entries }) => {
+  if (!entries || entries.length === 0) {
+    return null;
   }
 
+  const timeSlots = {
+    "🌅 Morning\n(6-12)": { start: 6, end: 12, moods: [], color: "#FFD93D" },
+    "☀️ Afternoon\n(12-18)": { start: 12, end: 18, moods: [], color: "#FFA502" },
+    "🌆 Evening\n(18-22)": { start: 18, end: 22, moods: [], color: "#667EEA" },
+    "🌙 Night\n(22-6)": { start: 22, end: 24, moods: [], color: "#764BA2" },
+  };
+
+  entries.forEach((entry) => {
+    const hour = new Date(entry.date).getHours();
+
+    Object.entries(timeSlots).forEach(([label, slot]) => {
+      if (
+        (slot.start <= slot.end && hour >= slot.start && hour < slot.end) ||
+        (slot.start > slot.end && (hour >= slot.start || hour < slot.end))
+      ) {
+        slot.moods.push(entry.mood);
+      }
+    });
+  });
+
+  const data = Object.entries(timeSlots).map(([label, slot]) => ({
+    time: label,
+    avgMood: slot.moods.length > 0
+      ? parseFloat((slot.moods.reduce((sum, m) => sum + m, 0) / slot.moods.length).toFixed(2))
+      : 0,
+    entries: slot.moods.length,
+    color: slot.color,
+  }));
+
+  const CustomTooltip = ({ active, payload }) => {
+    if (active && payload && payload[0]) {
+      const data = payload[0].payload;
+      return (
+        <div className="chart-tooltip">
+          <p className="tooltip-label">{data.time.replace('\n', ' ')}</p>
+          <p className="tooltip-value">
+            <strong>Avg Mood:</strong> {data.avgMood.toFixed(1)} / 5.0
+          </p>
+          <p className="tooltip-entries">{data.entries} entries</p>
+        </div>
+      );
+    }
+    return null;
+  };
+
   return (
-    <ResponsiveContainer width="100%" height={height} minWidth={0}>
-      <BarChart data={data} margin={{ top: 20, right: 8, left: -20, bottom: 0 }}>
-        <CartesianGrid {...gridProps} />
-        <XAxis dataKey="label" {...axisProps} />
-        <YAxis domain={[0, 5]} ticks={[0, 1, 2, 3, 4, 5]} {...axisProps} axisLine={false} />
-        <Tooltip
-          cursor={{ fill: CHART.grid, opacity: 0.4 }}
-          content={
-            <ChartTooltip
-              titleKey="title"
-              render={(d) =>
-                d.avgMood == null ? (
-                  "No check-ins"
-                ) : (
-                  <>
-                    <strong>{d.avgMood.toFixed(1)} / 5</strong> · {getMood(d.avgMood).label}
-                    <br />
-                    {d.entries} check-in{d.entries === 1 ? "" : "s"}
-                  </>
-                )
-              }
-            />
-          }
-        />
-        <Bar dataKey="avgMood" fill={CHART.primary} radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={false}>
-          <LabelList
-            dataKey="avgMood"
-            formatter={(v) => (v == null ? "" : Number(v).toFixed(1))}
-            position="top"
-            offset={6}
-            fill={CHART.text}
-            fontSize={12}
-            fontWeight={500}
-          />
-        </Bar>
-      </BarChart>
-    </ResponsiveContainer>
+    <div className="time-of-day-chart">
+      <ResponsiveContainer width="100%" height={300}>
+        <BarChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
+          <XAxis dataKey="time" tick={{ fontSize: 11 }} />
+          <YAxis domain={[0, 5]} ticks={[1, 2, 3, 4, 5]} tick={{ fontSize: 12 }} />
+          <Tooltip content={<CustomTooltip />} />
+          <Bar dataKey="avgMood" radius={[8, 8, 0, 0]}>
+            {data.map((entry, index) => (
+              <Bar key={`bar-${index}`} dataKey="avgMood" fill={entry.color} />
+            ))}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
   );
 };
 

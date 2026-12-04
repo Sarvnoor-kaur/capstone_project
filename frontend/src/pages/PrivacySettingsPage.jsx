@@ -1,15 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  Download,
-  Trash2,
-  AlertTriangle,
-  Activity,
-  NotebookPen,
-  MessageCircle,
-  ClipboardList,
-  LifeBuoy,
-} from "lucide-react";
+import { useState, useEffect } from "react";
+import { motion } from "framer-motion";
+import { FiDownload, FiTrash2, FiAlertTriangle } from "react-icons/fi";
 import {
   requestDataExport,
   getDataExport,
@@ -17,311 +8,416 @@ import {
   getAccountDeletionStatus,
   cancelAccountDeletion,
 } from "../services/privacyService";
-import PageHeader from "../components/ui/PageHeader";
-import Modal from "../components/ui/Modal";
-import { useToast } from "../components/ui/Toast";
-import "./AccountPages.css";
-
-// What happens to each kind of data, as the app actually behaves.
-const DATA_USES = [
-  {
-    icon: Activity,
-    title: "Mood check-ins",
-    text: (
-      <>
-        Counselors only see check-ins you mark as shared, and only while mood sharing is on in your{" "}
-        <Link to="/profile">profile</Link>.
-      </>
-    ),
-  },
-  {
-    icon: NotebookPen,
-    title: "Journal",
-    text: "Private to your account. Counselors can't see your journal.",
-  },
-  {
-    icon: MessageCircle,
-    title: "AI companion",
-    text: "Messages are sent to an AI service to generate replies. Your chat history is kept in this browser.",
-  },
-  {
-    icon: ClipboardList,
-    title: "Assessments",
-    text: "Only you can see your assessment results.",
-  },
-  {
-    icon: LifeBuoy,
-    title: "Support requests",
-    text: "Requests you send are visible to the counseling team so they can follow up.",
-  },
-];
-
-const POLL_MS = 2500;
-const POLL_LIMIT = 24; // about a minute
-
-const downloadJson = (data) => {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const url = window.URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `mentovya-data-export-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  window.URL.revokeObjectURL(url);
-};
+import "../styles/mentovya.css";
 
 const PrivacySettingsPage = () => {
-  const [exporting, setExporting] = useState(false);
+  const [exportStatus, setExportStatus] = useState(null);
+  const [exportRequestId, setExportRequestId] = useState(null);
   const [deletionStatus, setDeletionStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [confirmCancel, setConfirmCancel] = useState(false);
-  const [toastNode, showToast] = useToast(5000);
-  const pollRef = useRef(null);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   useEffect(() => {
-    let active = true;
-    getAccountDeletionStatus()
-      .then((status) => active && setDeletionStatus(status))
-      .catch(() => console.error("Failed to check deletion status"))
-      .finally(() => active && setLoading(false));
-    return () => {
-      active = false;
-      clearTimeout(pollRef.current);
-    };
+    checkDeletionStatus();
   }, []);
 
-  const handleExport = async () => {
-    setExporting(true);
+  const checkDeletionStatus = async () => {
     try {
-      const { requestId } = await requestDataExport();
-      let attempts = 0;
-      const poll = async () => {
-        attempts += 1;
-        try {
-          const data = await getDataExport(requestId);
-          // While preparing, the API answers { status: "processing" }; once
-          // ready it returns the export itself.
-          if (data?.status === "processing") {
-            if (attempts >= POLL_LIMIT) throw new Error("timeout");
-            pollRef.current = setTimeout(poll, POLL_MS);
-            return;
-          }
-          downloadJson(data);
-          showToast("Your data was downloaded");
-          setExporting(false);
-        } catch {
-          showToast("Your data couldn't be exported. Please try again.", "error");
-          setExporting(false);
-        }
-      };
-      pollRef.current = setTimeout(poll, POLL_MS);
+      setLoading(true);
+      const status = await getAccountDeletionStatus();
+      setDeletionStatus(status);
     } catch (err) {
-      showToast(err.response?.data?.message || "Your data couldn't be exported. Please try again.", "error");
-      setExporting(false);
+      console.error("Failed to check deletion status");
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleDelete = async () => {
+  const handleExportRequest = async () => {
     setProcessing(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const response = await requestDataExport();
+      setExportRequestId(response.requestId);
+      setExportStatus("processing");
+      setSuccess("Data export requested successfully. Processing...");
+
+      // Poll for status
+      const pollInterval = setInterval(async () => {
+        try {
+          const exportData = await getDataExport(response.requestId);
+
+          if (exportData.status === "ready") {
+            clearInterval(pollInterval);
+            setExportStatus("ready");
+
+            // Download the file
+            const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `mentovya-data-export-${Date.now()}.json`;
+            a.click();
+            window.URL.revokeObjectURL(url);
+
+            setSuccess("Data exported successfully!");
+            setTimeout(() => {
+              setExportStatus(null);
+              setExportRequestId(null);
+            }, 3000);
+          } else if (exportData.status === "failed") {
+            clearInterval(pollInterval);
+            setError("Data export failed. Please try again.");
+            setExportStatus(null);
+          }
+        } catch (err) {
+          clearInterval(pollInterval);
+          setError("Failed to retrieve export data");
+          setExportStatus(null);
+        }
+      }, 3000);
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to request data export");
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleDeletionRequest = async () => {
+    if (!window.confirm(
+      "⚠️ WARNING: Account Deletion\n\n" +
+      "This action will permanently delete your account and associated data after 30 days.\n\n" +
+      "What will be deleted:\n" +
+      "• Your profile and personal information\n" +
+      "• Chat history and AI conversations\n" +
+      "• Mood entries\n" +
+      "• Assessment results\n\n" +
+      "What will be preserved:\n" +
+      "• Audit logs (required by law)\n" +
+      "• Safety event records\n" +
+      "• Anonymized research data (if consented)\n\n" +
+      "Are you absolutely sure you want to proceed?"
+    )) {
+      return;
+    }
+
+    setProcessing(true);
+    setError("");
+    setSuccess("");
+
     try {
       const response = await requestAccountDeletion();
       setDeletionStatus({
         hasPendingRequest: true,
         status: response.status,
         requestId: response.requestId,
-        requestedAt: new Date().toISOString(),
       });
-      setConfirmDelete(false);
-      showToast("Deletion requested");
+      setSuccess(response.message);
     } catch (err) {
-      setConfirmDelete(false);
-      showToast(err.response?.data?.message || "Your request couldn't be sent. Please try again.", "error");
+      setError(err.response?.data?.message || "Failed to request account deletion");
     } finally {
       setProcessing(false);
     }
   };
 
   const handleCancelDeletion = async () => {
+    if (!window.confirm("Are you sure you want to cancel your account deletion request?")) {
+      return;
+    }
+
     setProcessing(true);
+    setError("");
+    setSuccess("");
+
     try {
-      await cancelAccountDeletion();
+      const response = await cancelAccountDeletion();
       setDeletionStatus(null);
-      setConfirmCancel(false);
-      showToast("Deletion request cancelled");
+      setSuccess(response.message);
+      await checkDeletionStatus();
     } catch (err) {
-      setConfirmCancel(false);
-      showToast(err.response?.data?.message || "The request couldn't be cancelled. Please try again.", "error");
+      setError(err.response?.data?.message || "Failed to cancel deletion request");
     } finally {
       setProcessing(false);
     }
   };
 
-  const pending = deletionStatus?.hasPendingRequest;
+  if (loading) {
+    return (
+      <div className="page-container">
+        <div className="loading-spinner"></div>
+      </div>
+    );
+  }
 
   return (
-    <div className="page account">
-      <PageHeader
-        eyebrow="Account"
-        title="Privacy"
-        subtitle="See how your information is used, download a copy of it, or delete your account."
-      />
-
-      <section className="card" aria-labelledby="data-use-title">
-        <div className="card-header">
-          <div>
-            <h2 className="card-title" id="data-use-title">
-              How your information is used
-            </h2>
-            <p className="card-subtitle">
-              Manage individual permissions on the <Link to="/consent">Consent</Link> page.
-            </p>
-          </div>
-        </div>
-        <ul className="data-uses">
-          {DATA_USES.map((use) => {
-            const { title, text } = use;
-            const Icon = use.icon;
-            return (
-            <li key={title}>
-              <span className="data-uses__icon" aria-hidden="true">
-                <Icon size={16} />
-              </span>
-              <div>
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </div>
-            </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <section className="card privacy-action" aria-labelledby="export-title">
-        <div>
-          <h2 className="card-title" id="export-title">
-            Download your data
-          </h2>
-          <p className="privacy-action__text">
-            A JSON file with your profile, mood check-ins, assessment results, support requests and
-            consent history.
+    <div className="page-container" style={{ padding: "2rem" }}>
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+      >
+        {/* Header */}
+        <div style={{ marginBottom: "2rem" }}>
+          <h1 className="heading-xl" style={{ marginBottom: "0.5rem" }}>
+            Privacy & Data Management
+          </h1>
+          <p className="body-md text-muted">
+            Control your data and manage your privacy settings
           </p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={handleExport} disabled={exporting}>
-          {exporting ? (
-            <>
-              <span className="spinner" aria-hidden="true" />
-              Preparing…
-            </>
-          ) : (
-            <>
-              <Download size={16} aria-hidden="true" />
-              Download data
-            </>
-          )}
-        </button>
-      </section>
 
-      <section className="card privacy-action privacy-action--danger" aria-labelledby="delete-title">
-        <div>
-          <h2 className="card-title" id="delete-title">
-            Delete account
+        {/* Error/Success Messages */}
+        {error && (
+          <div
+            style={{
+              padding: "1rem",
+              background: "#FEE2E2",
+              borderLeft: "3px solid #EF4444",
+              borderRadius: "8px",
+              color: "#991B1B",
+              marginBottom: "1.5rem",
+            }}
+          >
+            {error}
+          </div>
+        )}
+
+        {success && (
+          <div
+            style={{
+              padding: "1rem",
+              background: "#D1FAE5",
+              borderLeft: "3px solid #10B981",
+              borderRadius: "8px",
+              color: "#065F46",
+              marginBottom: "1.5rem",
+            }}
+          >
+            {success}
+          </div>
+        )}
+
+        {/* Data Privacy Information */}
+        <div className="glass-card-lg" style={{ marginBottom: "1.5rem" }}>
+          <h2 className="heading-md" style={{ marginBottom: "1rem" }}>
+            How We Protect Your Data
           </h2>
-          {loading ? (
-            <p className="privacy-action__text">Checking for a pending request…</p>
-          ) : pending ? (
-            <p className="privacy-action__text">
-              <AlertTriangle size={14} aria-hidden="true" className="privacy-action__warn" />
-              Deletion requested
-              {deletionStatus.requestedAt && ` on ${new Date(deletionStatus.requestedAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`}
-              . Your account will be deleted within 30 days. You can cancel until then.
-            </p>
+          <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            <div>
+              <h4 className="body-md" style={{ fontWeight: "600", marginBottom: "0.25rem" }}>
+                🔒 Data Encryption
+              </h4>
+              <p className="body-sm text-muted">
+                All your data is encrypted in transit and at rest using industry-standard encryption protocols.
+              </p>
+            </div>
+            <div>
+              <h4 className="body-md" style={{ fontWeight: "600", marginBottom: "0.25rem" }}>
+                🤖 AI Processing
+              </h4>
+              <p className="body-sm text-muted">
+                Your conversations with the AI are processed securely and used only to provide mental health support.
+                We do not share your chat history with third parties.
+              </p>
+            </div>
+            <div>
+              <h4 className="body-md" style={{ fontWeight: "600", marginBottom: "0.25rem" }}>
+                👥 Counselor Sharing
+              </h4>
+              <p className="body-sm text-muted">
+                Your information is shared with counselors only when you explicitly consent and request a referral.
+                You control what information is shared.
+              </p>
+            </div>
+            <div>
+              <h4 className="body-md" style={{ fontWeight: "600", marginBottom: "0.25rem" }}>
+                📊 Assessment Data
+              </h4>
+              <p className="body-sm text-muted">
+                Your mental health assessment results are stored securely and accessible only to you unless you
+                consent to share them with a counselor.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Data Export */}
+        <div className="glass-card-lg" style={{ marginBottom: "1.5rem" }}>
+          <h2 className="heading-md" style={{ marginBottom: "1rem" }}>
+            Download Your Data
+          </h2>
+          <p className="body-md" style={{ marginBottom: "1.5rem" }}>
+            Request a complete export of all your personal data stored in Mentovya. This includes your profile,
+            mood entries, conversations, assessments, and consent history.
+          </p>
+
+          {exportStatus === "processing" && (
+            <div
+              style={{
+                padding: "1rem",
+                background: "rgba(169, 155, 234, 0.1)",
+                borderRadius: "8px",
+                marginBottom: "1rem",
+              }}
+            >
+              <p className="body-md">
+                ⏳ Processing your data export request... This may take a few moments.
+              </p>
+            </div>
+          )}
+
+          <button
+            onClick={handleExportRequest}
+            disabled={processing || exportStatus === "processing"}
+            className="btn btn-primary"
+            style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
+          >
+            {exportStatus === "processing" ? (
+              "Processing..."
+            ) : (
+              <>
+                <FiDownload /> Download My Data
+              </>
+            )}
+          </button>
+
+          <p className="body-sm text-muted" style={{ marginTop: "0.75rem" }}>
+            Your data will be exported in JSON format. The download link will expire after 1 hour for security.
+          </p>
+        </div>
+
+        {/* Account Deletion */}
+        <div
+          className="glass-card-lg"
+          style={{
+            borderLeft: "3px solid #EF4444",
+            background: "rgba(239, 68, 68, 0.05)",
+          }}
+        >
+          <h2
+            className="heading-md"
+            style={{
+              marginBottom: "1rem",
+              color: "#991B1B",
+            }}
+          >
+            Danger Zone: Delete Account
+          </h2>
+
+          {deletionStatus?.hasPendingRequest ? (
+            <div
+              style={{
+                padding: "1.5rem",
+                background: "#FEF3C7",
+                border: "1px solid #F59E0B",
+                borderRadius: "8px",
+                marginBottom: "1.5rem",
+              }}
+            >
+              <div style={{ display: "flex", gap: "1rem", alignItems: "flex-start" }}>
+                <FiAlertTriangle size={24} style={{ color: "#B45309", flexShrink: 0 }} />
+                <div>
+                  <h4 className="body-md" style={{ fontWeight: "600", marginBottom: "0.5rem", color: "#92400E" }}>
+                    Account Deletion Pending
+                  </h4>
+                  <p className="body-sm" style={{ color: "#78350F", marginBottom: "1rem" }}>
+                    Your account deletion request is pending. Your account will be permanently deleted within 30 days.
+                    You can cancel this request before the deletion is processed.
+                  </p>
+                  <div style={{ display: "flex", gap: "1rem" }}>
+                    <div className="body-sm">
+                      <strong>Status:</strong> <span style={{ textTransform: "capitalize" }}>{deletionStatus.status}</span>
+                    </div>
+                    {deletionStatus.requestedAt && (
+                      <div className="body-sm">
+                        <strong>Requested:</strong> {new Date(deletionStatus.requestedAt).toLocaleDateString()}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                onClick={handleCancelDeletion}
+                disabled={processing}
+                className="btn btn-secondary"
+                style={{ marginTop: "1rem", display: "flex", alignItems: "center", gap: "0.5rem" }}
+              >
+                <FiX /> Cancel Deletion Request
+              </button>
+            </div>
           ) : (
-            <p className="privacy-action__text">
-              Permanently delete your account and personal data. This takes up to 30 days.
-            </p>
+            <>
+              <p className="body-md" style={{ marginBottom: "1rem" }}>
+                Once you delete your account, there is no going back. Please be certain.
+              </p>
+
+              <div style={{ marginBottom: "1.5rem" }}>
+                <p className="body-sm text-muted" style={{ marginBottom: "0.5rem" }}>
+                  <strong>What will happen:</strong>
+                </p>
+                <ul className="body-sm text-muted" style={{ marginLeft: "1.5rem" }}>
+                  <li>Your profile and personal information will be permanently deleted</li>
+                  <li>All your conversations, mood entries, and assessments will be removed</li>
+                  <li>You will lose access to all Mentovya features</li>
+                  <li>Audit logs and safety records will be retained as required by law</li>
+                  <li>The deletion process takes up to 30 days to complete</li>
+                </ul>
+              </div>
+
+              <button
+                onClick={handleDeletionRequest}
+                disabled={processing}
+                className="btn"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  background: "#EF4444",
+                  color: "white",
+                }}
+              >
+                <FiTrash2 /> Delete My Account
+              </button>
+            </>
           )}
         </div>
-        {!loading &&
-          (pending ? (
-            <button type="button" className="btn btn-secondary" onClick={() => setConfirmCancel(true)}>
-              Cancel request
-            </button>
-          ) : (
-            <button type="button" className="btn btn-danger" onClick={() => setConfirmDelete(true)}>
-              <Trash2 size={16} aria-hidden="true" />
-              Delete account
-            </button>
-          ))}
-      </section>
 
-      <Modal
-        open={confirmDelete}
-        onClose={() => !processing && setConfirmDelete(false)}
-        dismissible={!processing}
-        title="Delete your account?"
-        description="Your account will be permanently deleted within 30 days. You can cancel the request until then."
-        footer={
-          <>
-            <button
-              type="button"
+        {/* Legal Documents */}
+        <div className="glass-card-lg" style={{ marginTop: "1.5rem" }}>
+          <h2 className="heading-md" style={{ marginBottom: "1rem" }}>
+            Legal Documents
+          </h2>
+          <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
+            <a
+              href="#"
               className="btn btn-secondary"
-              onClick={() => setConfirmDelete(false)}
-              disabled={processing}
+              style={{ textDecoration: "none" }}
+              onClick={(e) => {
+                e.preventDefault();
+                alert("Privacy Policy will be displayed here");
+              }}
             >
-              Keep my account
-            </button>
-            <button type="button" className="btn btn-danger" onClick={handleDelete} disabled={processing}>
-              {processing ? "Requesting…" : "Delete account"}
-            </button>
-          </>
-        }
-      >
-        <div className="delete-summary">
-          <div>
-            <h3>Deleted</h3>
-            <ul>
-              <li>Your profile and personal information</li>
-              <li>Mood check-ins</li>
-              <li>Assessment results</li>
-            </ul>
-          </div>
-          <div>
-            <h3>Kept</h3>
-            <ul>
-              <li>Audit logs and safety records we're required to keep</li>
-              <li>Anonymized research data, if you agreed to it</li>
-            </ul>
+              View Privacy Policy
+            </a>
+            <a
+              href="#"
+              className="btn btn-secondary"
+              style={{ textDecoration: "none" }}
+              onClick={(e) => {
+                e.preventDefault();
+                alert("Terms of Service will be displayed here");
+              }}
+            >
+              View Terms of Service
+            </a>
           </div>
         </div>
-        <p className="form-hint">Consider downloading your data first.</p>
-      </Modal>
-
-      <Modal
-        open={confirmCancel}
-        onClose={() => !processing && setConfirmCancel(false)}
-        dismissible={!processing}
-        size="sm"
-        title="Cancel deletion request?"
-        description="Your account will stay active."
-        footer={
-          <>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => setConfirmCancel(false)}
-              disabled={processing}
-            >
-              Go back
-            </button>
-            <button type="button" className="btn btn-primary" onClick={handleCancelDeletion} disabled={processing}>
-              {processing ? "Cancelling…" : "Cancel request"}
-            </button>
-          </>
-        }
-      />
-
-      {toastNode}
+      </motion.div>
     </div>
   );
 };

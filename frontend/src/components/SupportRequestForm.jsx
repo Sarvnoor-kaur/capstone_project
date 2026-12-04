@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, AlertCircle } from "lucide-react";
 import axios from "../api/axiosClient";
-import { CONTACT_MODES } from "../constants/contactModes";
 
 const getLocalDate = () => {
   const date = new Date();
@@ -9,13 +7,14 @@ const getLocalDate = () => {
   return new Date(date.getTime() - offset).toISOString().slice(0, 10);
 };
 
-const TOPICS = ["Exam stress", "Relationship", "Family", "Anxiety", "Depression", "Other"];
-
-const EMPTY_FORM = { topic: "", preferredMode: "email", description: "", appointmentSlot: "" };
-
 const SupportRequestForm = ({ onRequestSubmit }) => {
   const [timezoneOffset] = useState(() => new Date().getTimezoneOffset());
-  const [formData, setFormData] = useState(EMPTY_FORM);
+  const [formData, setFormData] = useState({
+    topic: "",
+    preferredMode: "email",
+    description: "",
+    appointmentSlot: "",
+  });
   const [appointmentDate, setAppointmentDate] = useState(getLocalDate());
   const [availableSlots, setAvailableSlots] = useState([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
@@ -24,10 +23,8 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
 
-  const inPerson = formData.preferredMode === "in_person";
-
   useEffect(() => {
-    if (!inPerson || !appointmentDate) {
+    if (formData.preferredMode !== "in_person" || !appointmentDate) {
       setAvailableSlots([]);
       setSlotsError("");
       setSlotsLoading(false);
@@ -38,12 +35,22 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
     setSlotsLoading(true);
     setSlotsError("");
     axios
-      .get(`/support/slots?date=${encodeURIComponent(appointmentDate)}&timezoneOffset=${timezoneOffset}`)
+      .get(
+        `/support/slots?date=${encodeURIComponent(appointmentDate)}&timezoneOffset=${timezoneOffset}`
+      )
       .then((response) => {
-        if (active) setAvailableSlots(Array.isArray(response.data.slots) ? response.data.slots : []);
+        if (active) {
+          setAvailableSlots(
+            Array.isArray(response.data.slots) ? response.data.slots : []
+          );
+        }
       })
       .catch((err) => {
-        if (active) setSlotsError(err.response?.data?.message || "Available times couldn't be loaded.");
+        if (active) {
+          setSlotsError(
+            err.response?.data?.message || "Could not load appointment slots."
+          );
+        }
       })
       .finally(() => {
         if (active) setSlotsLoading(false);
@@ -52,13 +59,16 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
     return () => {
       active = false;
     };
-  }, [appointmentDate, inPerson, timezoneOffset]);
+  }, [appointmentDate, formData.preferredMode]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setSuccess(false);
     if (name === "preferredMode") {
-      setFormData((previous) => ({ ...previous, preferredMode: value, appointmentSlot: "" }));
+      setFormData((previous) => ({
+        ...previous,
+        preferredMode: value,
+        appointmentSlot: "",
+      }));
       return;
     }
     setFormData((previous) => ({ ...previous, [name]: value }));
@@ -75,37 +85,44 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
         topic: formData.topic,
         preferredMode: formData.preferredMode,
         description: formData.description,
-        ...(inPerson ? { appointmentSlot: formData.appointmentSlot, timezoneOffset } : {}),
+        ...(formData.preferredMode === "in_person"
+          ? {
+              appointmentSlot: formData.appointmentSlot,
+              timezoneOffset,
+            }
+          : {}),
       });
       setSuccess(true);
-      setFormData(EMPTY_FORM);
-      onRequestSubmit?.();
+      setFormData({
+        topic: "",
+        preferredMode: "email",
+        description: "",
+        appointmentSlot: "",
+      });
+
+      if (onRequestSubmit) {
+        onRequestSubmit();
+      }
     } catch (err) {
-      setError(err.response?.data?.message || "Your request couldn't be sent. Please try again.");
+      setError(err.response?.data?.message || "Failed to submit request");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="support-request-form">
+    <form onSubmit={handleSubmit} className="support-form">
       {success && (
-        <div className="alert alert-success" role="status">
-          <CheckCircle2 size={16} aria-hidden="true" />
-          <span>Your request was sent. You can follow its status under Your requests.</span>
+        <div className="alert alert-success">
+          Your support request has been submitted successfully!
         </div>
       )}
 
-      {error && (
-        <div className="alert alert-danger" role="alert">
-          <AlertCircle size={16} aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
+      {error && <div className="alert alert-error">{error}</div>}
 
       <div className="form-group">
         <label htmlFor="topic" className="form-label">
-          What would you like to talk about?
+          Topic
         </label>
         <select
           id="topic"
@@ -115,40 +132,35 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
           className="form-select"
           required
         >
-          <option value="">Choose a topic</option>
-          {TOPICS.map((topic) => (
-            <option key={topic} value={topic}>
-              {topic}
-            </option>
-          ))}
+          <option value="">Select a topic</option>
+          <option value="Exam stress">Exam stress</option>
+          <option value="Relationship">Relationship</option>
+          <option value="Family">Family</option>
+          <option value="Anxiety">Anxiety</option>
+          <option value="Depression">Depression</option>
+          <option value="Other">Other</option>
         </select>
       </div>
 
-      <fieldset className="form-group support-modes">
-        <legend className="form-label">How should a counselor reach you?</legend>
-        <div className="support-modes__options">
-          {CONTACT_MODES.map((mode) => {
-            const { value, label } = mode;
-            const Icon = mode.icon;
-            return (
-            <label key={value} className="support-mode">
-              <input
-                type="radio"
-                name="preferredMode"
-                value={value}
-                checked={formData.preferredMode === value}
-                onChange={handleChange}
-              />
-              <Icon size={16} aria-hidden="true" />
-              {label}
-            </label>
-            );
-          })}
-        </div>
-      </fieldset>
+      <div className="form-group">
+        <label htmlFor="preferredMode" className="form-label">
+          Preferred Mode of Contact
+        </label>
+        <select
+          id="preferredMode"
+          name="preferredMode"
+          value={formData.preferredMode}
+          onChange={handleChange}
+          className="form-select"
+        >
+          <option value="email">Email</option>
+          <option value="call">Call</option>
+          <option value="in_person">In-person</option>
+        </select>
+      </div>
 
-      {inPerson && (
-        <div className="support-booking">
+      {formData.preferredMode === "in_person" && (
+        <>
           <div className="form-group">
             <label htmlFor="appointmentDate" className="form-label">
               Session date
@@ -160,75 +172,87 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
               min={getLocalDate()}
               onChange={(event) => {
                 setAppointmentDate(event.target.value);
-                setFormData((previous) => ({ ...previous, appointmentSlot: "" }));
+                setFormData((previous) => ({
+                  ...previous,
+                  appointmentSlot: "",
+                }));
               }}
               className="form-input"
               required
             />
-            <p className="form-hint">Weekdays, 9:00 a.m. to 5:00 p.m., up to 30 days ahead.</p>
+            <p className="body-sm text-muted">
+              Weekday sessions are available from 9:00 a.m. to 5:00 p.m. for
+              the next 30 days.
+            </p>
           </div>
-
-          <fieldset className="form-group">
-            <legend className="form-label">Available 30-minute sessions</legend>
-            {slotsLoading ? (
-              <p className="form-hint" role="status">
-                Loading available times…
-              </p>
-            ) : slotsError ? (
-              <p className="form-error" role="alert">
-                {slotsError}
-              </p>
-            ) : availableSlots.length === 0 ? (
-              <p className="form-hint">No sessions are free on this date. Choose another weekday.</p>
+          <div className="form-group">
+            <label htmlFor="appointmentSlot" className="form-label">
+              Available 30-minute session slot
+            </label>
+            <select
+              id="appointmentSlot"
+              name="appointmentSlot"
+              value={formData.appointmentSlot}
+              onChange={handleChange}
+              className="form-select"
+              required
+              disabled={slotsLoading || availableSlots.length === 0}
+            >
+              <option value="">
+                {slotsLoading ? "Loading available slots..." : "Select a slot"}
+              </option>
+              {availableSlots.map((slot) => (
+                <option key={slot} value={slot}>
+                  {new Date(slot).toLocaleTimeString([], {
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </option>
+              ))}
+            </select>
+            <p className="body-sm text-muted">
+              Times are shown in your local timezone.
+            </p>
+            {slotsError ? (
+              <p className="text-error" role="alert">{slotsError}</p>
             ) : (
-              <>
-                <div className="slot-grid">
-                  {availableSlots.map((slot) => (
-                    <label key={slot} className="slot-option">
-                      <input
-                        type="radio"
-                        name="appointmentSlot"
-                        value={slot}
-                        checked={formData.appointmentSlot === slot}
-                        onChange={handleChange}
-                        required
-                      />
-                      {new Date(slot).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
-                    </label>
-                  ))}
-                </div>
-                <p className="form-hint">Times are shown in your local time zone.</p>
-              </>
+              !slotsLoading &&
+              availableSlots.length === 0 && (
+                <p className="body-sm text-muted">
+                  No slots are available on this date. Choose another weekday.
+                </p>
+              )
             )}
-          </fieldset>
-        </div>
+          </div>
+        </>
       )}
 
       <div className="form-group">
         <label htmlFor="description" className="form-label">
-          Tell us a little about what's going on
+          Description
         </label>
         <textarea
           id="description"
           name="description"
           value={formData.description}
           onChange={handleChange}
-          placeholder="Share as much or as little as you're comfortable with."
+          placeholder="Please describe your situation in detail..."
           className="form-textarea"
-          rows={5}
           required
         />
       </div>
 
-      <div className="support-request-form__actions">
-        <button
-          type="submit"
-          className="btn btn-primary"
-          disabled={loading || slotsLoading || (inPerson && !formData.appointmentSlot)}
-        >
-          {loading ? "Sending…" : "Send request"}
-        </button>
-      </div>
+      <button
+        type="submit"
+        className="btn btn-primary"
+        disabled={
+          loading ||
+          slotsLoading ||
+          (formData.preferredMode === "in_person" && !formData.appointmentSlot)
+        }
+      >
+        {loading ? "Submitting..." : "Submit Request"}
+      </button>
     </form>
   );
 };

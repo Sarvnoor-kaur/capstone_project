@@ -3,7 +3,6 @@ import {
   Routes,
   Route,
   Navigate,
-  useLocation,
 } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
 
@@ -34,8 +33,6 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import "./App.css";
 import "./styles/premium-base.css";
 import "./styles/mentovya.css";
-// The design system loads last so it is the final word on shared styles.
-import "./styles/theme.css";
 
 // Protected route wrapper
 const getRoleHome = (role) => {
@@ -46,7 +43,6 @@ const getRoleHome = (role) => {
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { user, loading } = useAuth();
-  const location = useLocation();
 
   if (loading) {
     return (
@@ -64,12 +60,7 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
     return <Navigate to={getRoleHome(user.role)} replace />;
   }
 
-  // Keyed by path so an error on one page clears when the user navigates away.
-  return (
-    <PremiumLayout>
-      <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>
-    </PremiumLayout>
-  );
+  return <PremiumLayout>{children}</PremiumLayout>;
 };
 
 // Public route wrapper (redirects to dashboard if logged in)
