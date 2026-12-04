@@ -1,97 +1,80 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   BookOpen,
   PenLine,
   Search,
-  CalendarDays,
+  Filter,
+  Calendar,
   Clock,
+  Sparkles,
   Lock,
   Trash2,
-  Pencil,
+  Edit3,
   X,
+  Check,
+  ChevronRight,
   ArrowLeft,
-  Leaf,
-  Sun,
-  Heart,
-  CloudRain,
-  Zap,
-  Wind,
-  Cloud,
-  CheckCircle2,
-  AlertCircle,
+  Tag,
+  Smile,
+  ShieldCheck,
+  Eye,
+  FileText,
+  HelpCircle,
+  TrendingUp,
 } from "lucide-react";
 import axios from "../api/axiosClient";
-import PageHeader from "../components/ui/PageHeader";
-import StatTile from "../components/ui/StatTile";
-import Modal from "../components/ui/Modal";
+import { useAuth } from "../context/AuthContext.jsx";
 import "./JournalPage.css";
 
-// Values must match the JournalEntry mood enum on the server.
 const MOOD_OPTIONS = [
-  { value: "Calm", icon: Leaf },
-  { value: "Happy", icon: Sun },
-  { value: "Grateful", icon: Heart },
-  { value: "Sad", icon: CloudRain },
-  { value: "Anxious", icon: Zap },
-  { value: "Stressed", icon: Wind },
-  { value: "Neutral", icon: Cloud },
+  { value: "Calm", label: "Calm", emoji: "🌿", color: "#4FACFE", bg: "#EBF5FF" },
+  { value: "Happy", label: "Happy", emoji: "☀️", color: "#FFA502", bg: "#FFF5E6" },
+  { value: "Grateful", label: "Grateful", emoji: "💜", color: "#A99BEA", bg: "#F3F0FC" },
+  { value: "Sad", label: "Sad", emoji: "💧", color: "#5E81AC", bg: "#EDF2F7" },
+  { value: "Anxious", label: "Anxious", emoji: "⚡", color: "#E8A78A", bg: "#FFF0EB" },
+  { value: "Stressed", label: "Stressed", emoji: "🌪️", color: "#FF6B9D", bg: "#FFEBF2" },
+  { value: "Neutral", label: "Neutral", emoji: "☁️", color: "#8892B0", bg: "#F1F3F9" },
 ];
 
-const PRESET_TAGS = ["Personal", "Studies", "Relationships", "Self-care", "Goals", "Gratitude"];
-const MAX_TAGS = 6;
+const PRESET_TAGS = [
+  "Personal",
+  "Studies",
+  "Relationships",
+  "Self-care",
+  "Goals",
+  "Gratitude",
+];
 
 const WRITING_PROMPTS = [
   "What made you smile or feel at peace today?",
-  "What is one challenge you faced today, and how did you handle it?",
-  "Write three small things you are grateful for right now.",
-  "What is a thought or worry you would like to let go of?",
+  "What is one challenge you faced today, and how did you navigate it?",
+  "Write three small things you are genuinely grateful for right now.",
+  "What is a thought or worry you'd like to release from your mind?",
   "How did your body and mind feel throughout the day?",
 ];
 
-const EMPTY_STATS = { total: 0, thisMonth: 0, latestDate: null };
-
-const getMoodOption = (value) => MOOD_OPTIONS.find((m) => m.value === value) || MOOD_OPTIONS[0];
-
-const countWords = (text) =>
-  typeof text === "string" && text.trim() ? text.trim().split(/\s+/).length : 0;
-
-const formatDate = (dateStr, long = false) => {
-  if (!dateStr) return "—";
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString(
-    "en-US",
-    long
-      ? { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }
-      : { month: "short", day: "numeric", year: "numeric" }
-  );
-};
-
-const MoodBadge = ({ mood }) => {
-  const option = getMoodOption(mood);
-  const Icon = option.icon;
-  return (
-    <span className="badge journal-mood">
-      <Icon size={12} aria-hidden="true" />
-      {option.value}
-    </span>
-  );
-};
-
 const JournalPage = () => {
+  const { user } = useAuth();
+
+  // State
   const [entries, setEntries] = useState([]);
-  const [stats, setStats] = useState(EMPTY_STATS);
+  const [stats, setStats] = useState({
+    total: 0,
+    thisMonth: 0,
+    latestDate: null,
+  });
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedMoodFilter, setSelectedMoodFilter] = useState("All");
   const [selectedTagFilter, setSelectedTagFilter] = useState("All");
   const [sortOrder, setSortOrder] = useState("latest");
 
-  // "list" | "write"
-  const [viewMode, setViewMode] = useState("list");
+  // Mode: "dashboard" | "write"
+  const [viewMode, setViewMode] = useState("dashboard");
   const [editingEntry, setEditingEntry] = useState(null);
 
+  // Form State
   const [formTitle, setFormTitle] = useState("");
   const [formContent, setFormContent] = useState("");
   const [formMood, setFormMood] = useState("Calm");
@@ -99,132 +82,178 @@ const JournalPage = () => {
   const [customTagInput, setCustomTagInput] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
-  const [toast, setToast] = useState(null);
+  const [saveSuccessNotification, setSaveSuccessNotification] = useState("");
 
+  // Modals
   const [readingEntry, setReadingEntry] = useState(null);
   const [entryToDelete, setEntryToDelete] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const fetchJournalData = useCallback(
-    () =>
-      Promise.allSettled([axios.get("/journal"), axios.get("/journal/stats")]).then(
-        ([entriesRes, statsRes]) => {
-          const entriesOk = entriesRes.status === "fulfilled" && Array.isArray(entriesRes.value?.data);
-          setEntries(entriesOk ? entriesRes.value.data : []);
-          setLoadError(!entriesOk);
-          setStats(
-            statsRes.status === "fulfilled" && statsRes.value?.data ? statsRes.value.data : EMPTY_STATS
-          );
-          setLoading(false);
-        }
-      ),
-    []
-  );
+  // Fetch entries & stats
+  const fetchJournalData = async () => {
+    try {
+      setLoading(true);
+      const [entriesRes, statsRes] = await Promise.allSettled([
+        axios.get("/journal"),
+        axios.get("/journal/stats"),
+      ]);
+
+      if (entriesRes.status === "fulfilled" && Array.isArray(entriesRes.value?.data)) {
+        setEntries(entriesRes.value.data);
+      } else {
+        setEntries([]);
+      }
+
+      if (statsRes.status === "fulfilled" && statsRes.value?.data) {
+        setStats(statsRes.value.data);
+      } else {
+        setStats({
+          total: 0,
+          thisMonth: 0,
+          latestDate: null,
+        });
+      }
+    } catch (err) {
+      console.error("Failed to load journal data:", err);
+      setEntries([]);
+      setStats({
+        total: 0,
+        thisMonth: 0,
+        latestDate: null,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     fetchJournalData();
-  }, [fetchJournalData]);
+  }, []);
 
-  useEffect(() => {
-    if (!toast) return undefined;
-    const timer = setTimeout(() => setToast(null), 4000);
-    return () => clearTimeout(timer);
-  }, [toast]);
-
-  const filtersActive =
-    searchQuery.trim() !== "" || selectedMoodFilter !== "All" || selectedTagFilter !== "All";
-
+  // Filtered & Sorted Entries
   const filteredEntries = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+    if (!Array.isArray(entries)) return [];
     return entries
       .filter((entry) => {
         if (!entry) return false;
         const title = typeof entry.title === "string" ? entry.title : "";
         const content = typeof entry.content === "string" ? entry.content : "";
-        const tags = Array.isArray(entry.tags) ? entry.tags : [];
+        const entryMood = entry.mood || "";
+        const entryTags = Array.isArray(entry.tags) ? entry.tags : [];
+
+        // Search filter
         const matchesSearch =
-          !query || title.toLowerCase().includes(query) || content.toLowerCase().includes(query);
-        const matchesMood = selectedMoodFilter === "All" || entry.mood === selectedMoodFilter;
-        const matchesTag = selectedTagFilter === "All" || tags.includes(selectedTagFilter);
+          !searchQuery.trim() ||
+          title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          content.toLowerCase().includes(searchQuery.toLowerCase());
+
+        // Mood filter
+        const matchesMood =
+          selectedMoodFilter === "All" || entryMood === selectedMoodFilter;
+
+        // Tag filter
+        const matchesTag =
+          selectedTagFilter === "All" || entryTags.includes(selectedTagFilter);
+
         return matchesSearch && matchesMood && matchesTag;
       })
       .sort((a, b) => {
-        if (sortOrder === "oldest") return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
-        if (sortOrder === "title") return (a.title || "").localeCompare(b.title || "");
-        return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+        if (sortOrder === "oldest") {
+          return new Date(a?.createdAt || 0) - new Date(b?.createdAt || 0);
+        }
+        if (sortOrder === "title") {
+          return (a?.title || "").localeCompare(b?.title || "");
+        }
+        return new Date(b?.createdAt || 0) - new Date(a?.createdAt || 0);
       });
   }, [entries, searchQuery, selectedMoodFilter, selectedTagFilter, sortOrder]);
 
-  const resetFilters = () => {
-    setSearchQuery("");
-    setSelectedMoodFilter("All");
-    setSelectedTagFilter("All");
+  // Open Writer for New Entry
+  const handleOpenNewEntry = () => {
+    setEditingEntry(null);
+    setFormTitle("");
+    setFormContent("");
+    setFormMood("Calm");
+    setFormTags(["Personal"]);
+    setFormError("");
+    setViewMode("write");
   };
 
-  const openWriter = (entry = null) => {
+  // Open Writer for Editing Existing Entry
+  const handleOpenEditEntry = (entry) => {
+    if (!entry) return;
     setEditingEntry(entry);
-    setFormTitle(entry?.title || "");
-    setFormContent(entry?.content || "");
-    setFormMood(entry?.mood || "Calm");
-    setFormTags(entry ? (Array.isArray(entry.tags) ? entry.tags : []) : ["Personal"]);
-    setCustomTagInput("");
+    setFormTitle(entry.title || "");
+    setFormContent(entry.content || "");
+    setFormMood(entry.mood || "Calm");
+    setFormTags(Array.isArray(entry.tags) ? entry.tags : []);
     setFormError("");
     setReadingEntry(null);
     setViewMode("write");
-    window.scrollTo({ top: 0 });
   };
 
-  const toggleTag = (tag) => {
-    setFormTags((current) => {
-      if (current.includes(tag)) return current.filter((t) => t !== tag);
-      if (current.length >= MAX_TAGS) return current;
-      return [...current, tag];
-    });
-  };
-
-  const addCustomTag = () => {
-    const trimmed = customTagInput.trim().replace(/^#/, "");
-    if (trimmed && !formTags.includes(trimmed) && formTags.length < MAX_TAGS) {
-      setFormTags([...formTags, trimmed]);
-      setCustomTagInput("");
+  // Tag Toggling
+  const handleToggleTag = (tag) => {
+    const currentTags = Array.isArray(formTags) ? formTags : [];
+    if (currentTags.includes(tag)) {
+      setFormTags(currentTags.filter((t) => t !== tag));
+    } else {
+      if (currentTags.length >= 6) return;
+      setFormTags([...currentTags, tag]);
     }
   };
 
-  const insertPrompt = (prompt) => {
-    setFormContent((prev) => (prev ? `${prev}\n\n${prompt}\n` : `${prompt}\n`));
+  const handleAddCustomTag = (e) => {
+    if (e.key === "Enter" || e.type === "click") {
+      e.preventDefault();
+      const currentTags = Array.isArray(formTags) ? formTags : [];
+      const trimmed = (customTagInput || "").trim().replace(/^#/, "");
+      if (trimmed && !currentTags.includes(trimmed) && currentTags.length < 6) {
+        setFormTags([...currentTags, trimmed]);
+        setCustomTagInput("");
+      }
+    }
   };
 
+  // Save / Submit Entry
   const handleSaveEntry = async (e) => {
     e.preventDefault();
     if (!formTitle.trim()) {
-      setFormError("Add a title for your entry.");
+      setFormError("Please provide a title for your entry.");
       return;
     }
-    if (!formContent.trim()) {
-      setFormError("Your entry is empty. Write something before saving.");
+    if (!formContent || !formContent.trim()) {
+      setFormError("Your journal entry cannot be empty.");
       return;
     }
-
-    setIsSubmitting(true);
-    setFormError("");
-    const payload = {
-      title: formTitle.trim(),
-      content: formContent.trim(),
-      mood: formMood,
-      tags: formTags,
-    };
 
     try {
+      setIsSubmitting(true);
+      setFormError("");
+
+      const payload = {
+        title: formTitle.trim(),
+        content: formContent.trim(),
+        mood: formMood,
+        tags: formTags,
+      };
+
       if (editingEntry) {
+        // Update existing entry
         const res = await axios.put(`/journal/${editingEntry._id}`, payload);
         if (res?.data) {
-          setEntries((prev) => prev.map((item) => (item._id === editingEntry._id ? res.data : item)));
+          setEntries((prev) =>
+            (Array.isArray(prev) ? prev : []).map((item) =>
+              item._id === editingEntry._id ? res.data : item
+            )
+          );
         }
-        setToast({ tone: "success", text: "Entry updated." });
+        showNotification("Journal entry updated successfully ✨");
       } else {
+        // Create new entry
         const res = await axios.post("/journal", payload);
         if (res?.data) {
-          setEntries((prev) => [res.data, ...prev]);
+          setEntries((prev) => [res.data, ...(Array.isArray(prev) ? prev : [])]);
           setStats((prev) => ({
             ...prev,
             total: (prev?.total || 0) + 1,
@@ -232,484 +261,737 @@ const JournalPage = () => {
             latestDate: res.data.createdAt,
           }));
         }
-        setToast({ tone: "success", text: "Entry saved." });
+        showNotification("Your thought has been safely saved 💜");
       }
-      setViewMode("list");
+
+      setViewMode("dashboard");
     } catch (err) {
       console.error("Save error:", err);
-      setFormError(
-        err.response?.status === 404
-          ? "The journal service is unavailable right now. Please try again later."
-          : err.response?.data?.message || "Your entry could not be saved. Please try again."
-      );
+      if (err.response?.status === 404) {
+        setFormError(
+          "Backend journal route not found (404). Please restart the backend server so the newly added /api/journal route takes effect."
+        );
+      } else {
+        setFormError(
+          err.response?.data?.message || "Failed to save journal entry. Please try again."
+        );
+      }
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  // Delete Entry
   const handleConfirmDelete = async () => {
     if (!entryToDelete) return;
-    setIsDeleting(true);
     try {
+      setIsDeleting(true);
       await axios.delete(`/journal/${entryToDelete._id}`);
-      setEntries((prev) => prev.filter((item) => item._id !== entryToDelete._id));
-      setStats((prev) => ({ ...prev, total: Math.max(0, (prev?.total || 0) - 1) }));
-      if (readingEntry?._id === entryToDelete._id) setReadingEntry(null);
+      setEntries((prev) =>
+        (Array.isArray(prev) ? prev : []).filter((item) => item._id !== entryToDelete._id)
+      );
+      setStats((prev) => ({
+        ...prev,
+        total: Math.max(0, (prev?.total || 0) - 1),
+      }));
       setEntryToDelete(null);
-      setToast({ tone: "success", text: "Entry deleted." });
+      if (readingEntry?._id === entryToDelete._id) {
+        setReadingEntry(null);
+      }
+      showNotification("Journal entry deleted.");
     } catch (err) {
       console.error("Delete error:", err);
-      setToast({ tone: "error", text: "The entry could not be deleted. Please try again." });
+      showNotification("Failed to delete journal entry.");
     } finally {
       setIsDeleting(false);
     }
   };
 
-  const wordCount = useMemo(() => countWords(formContent), [formContent]);
+  const showNotification = (msg) => {
+    setSaveSuccessNotification(msg);
+    setTimeout(() => {
+      setSaveSuccessNotification("");
+    }, 4000);
+  };
 
-  const toastNode = toast && (
-    <div className={`toast ${toast.tone === "error" ? "toast--error" : ""}`} role="status">
-      {toast.tone === "error" ? (
-        <AlertCircle size={16} aria-hidden="true" />
-      ) : (
-        <CheckCircle2 size={16} aria-hidden="true" />
-      )}
-      {toast.text}
-    </div>
-  );
+  // Word & Character count
+  const wordCount = useMemo(() => {
+    if (!formContent || typeof formContent !== "string" || !formContent.trim()) return 0;
+    return formContent.trim().split(/\s+/).filter(Boolean).length;
+  }, [formContent]);
 
-  /* ---------------------------------------------------------------- Writer */
-  if (viewMode === "write") {
+  const charCount = typeof formContent === "string" ? formContent.length : 0;
+
+  const getMoodInfo = (moodName) => {
     return (
-      <div className="page journal">
-        <div>
-          <button type="button" className="btn btn-ghost btn-sm journal__back" onClick={() => setViewMode("list")}>
-            <ArrowLeft size={16} aria-hidden="true" />
-            Back to journal
-          </button>
-        </div>
+      MOOD_OPTIONS.find((m) => m.value === moodName) || {
+        value: moodName || "Calm",
+        label: moodName || "Calm",
+        emoji: "🌿",
+        color: "#4FACFE",
+        bg: "#EBF5FF",
+      }
+    );
+  };
 
-        <PageHeader
-          title={editingEntry ? "Edit entry" : "New entry"}
-          subtitle={
-            <span className="journal__private">
-              <Lock size={14} aria-hidden="true" />
-              Private to your account. Counselors can't see your journal.
-            </span>
-          }
-          actions={
-            <>
+  const formatDate = (dateStr) => {
+    if (!dateStr) return "—";
+    try {
+      const d = new Date(dateStr);
+      return d.toLocaleDateString("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      });
+    } catch {
+      return "—";
+    }
+  };
+
+  const formatFullDate = (dateStr) => {
+    if (!dateStr) return "—";
+    try {
+      const d = new Date(dateStr);
+      return d.toLocaleDateString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+    } catch {
+      return "—";
+    }
+  };
+
+  return (
+    <div className="journal-page-root">
+      {/* ── Success Notification Toast ── */}
+      <AnimatePresence>
+        {saveSuccessNotification && (
+          <motion.div
+            className="journal-toast-notification"
+            initial={{ opacity: 0, y: -20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.95 }}
+          >
+            <Check size={18} />
+            <span>{saveSuccessNotification}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ══════════════════════════════════════════════════════════════
+          VIEW 1: WRITING INTERFACE (CREATE / EDIT)
+         ══════════════════════════════════════════════════════════════ */}
+      {viewMode === "write" ? (
+        <motion.div
+          className="journal-writer-container"
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 15 }}
+          transition={{ duration: 0.3 }}
+        >
+          {/* Writer Top Bar */}
+          <div className="writer-top-bar">
+            <button
+              className="writer-back-btn"
+              onClick={() => setViewMode("dashboard")}
+              type="button"
+            >
+              <ArrowLeft size={18} />
+              <span>Back to Journal</span>
+            </button>
+
+            <div className="writer-security-indicator">
+              <Lock size={14} />
+              <span>Private & Encrypted to You</span>
+            </div>
+
+            <div className="writer-action-buttons">
               <button
+                className="writer-cancel-btn"
+                onClick={() => setViewMode("dashboard")}
                 type="button"
-                className="btn btn-secondary"
-                onClick={() => setViewMode("list")}
                 disabled={isSubmitting}
               >
                 Cancel
               </button>
-              <button type="submit" form="journal-form" className="btn btn-primary" disabled={isSubmitting}>
-                {isSubmitting ? "Saving…" : editingEntry ? "Save changes" : "Save entry"}
+              <button
+                className="writer-save-btn"
+                onClick={handleSaveEntry}
+                type="button"
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? (
+                  <>
+                    <span className="writer-spinner" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles size={16} />
+                    <span>{editingEntry ? "Update Entry" : "Save Entry"}</span>
+                  </>
+                )}
               </button>
-            </>
-          }
-        />
-
-        <form id="journal-form" className="journal-writer" onSubmit={handleSaveEntry} noValidate>
-          <div className="card journal-writer__main">
-            {formError && (
-              <div className="alert alert-danger" role="alert">
-                <AlertCircle size={16} aria-hidden="true" />
-                <span>{formError}</span>
-              </div>
-            )}
-
-            <div className="form-group">
-              <label htmlFor="journal-title" className="form-label">
-                Title
-              </label>
-              <input
-                id="journal-title"
-                type="text"
-                className="form-input journal-writer__title"
-                placeholder="Give this entry a title"
-                value={formTitle}
-                onChange={(e) => {
-                  setFormTitle(e.target.value);
-                  if (formError) setFormError("");
-                }}
-                maxLength={150}
-                autoFocus
-              />
-            </div>
-
-            <div className="form-group journal-writer__body">
-              <label htmlFor="journal-content" className="form-label">
-                Entry
-              </label>
-              <textarea
-                id="journal-content"
-                className="form-textarea journal-writer__textarea"
-                placeholder="Write freely. There is no right or wrong way to do this."
-                value={formContent}
-                onChange={(e) => {
-                  setFormContent(e.target.value);
-                  if (formError) setFormError("");
-                }}
-                rows={16}
-              />
-              <p className="form-hint journal-writer__count">
-                {wordCount} {wordCount === 1 ? "word" : "words"} · {formContent.length} characters
-              </p>
             </div>
           </div>
 
-          <aside className="journal-writer__side">
-            <section className="card">
-              <fieldset className="journal-fieldset">
-                <legend className="form-label">Mood</legend>
-                <div className="chip-group">
-                  {MOOD_OPTIONS.map((option) => {
-                    const { value } = option;
-                    const Icon = option.icon;
-                    return (
-                    <button
-                      key={value}
-                      type="button"
-                      className="chip"
-                      aria-pressed={formMood === value}
-                      onClick={() => setFormMood(value)}
-                    >
-                      <Icon size={14} aria-hidden="true" />
-                      {value}
-                    </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            </section>
+          {/* Error Banner */}
+          {formError && (
+            <div className="writer-error-banner">
+              <span>{formError}</span>
+            </div>
+          )}
 
-            <section className="card">
-              <fieldset className="journal-fieldset">
-                <legend className="form-label">
-                  Tags <span className="journal__muted">({formTags.length}/{MAX_TAGS})</span>
-                </legend>
-                <div className="chip-group">
-                  {PRESET_TAGS.map((tag) => (
+          {/* The Paper Canvas */}
+          <div className="writer-canvas-card">
+            {/* Title Input */}
+            <input
+              type="text"
+              className="writer-title-input"
+              placeholder="Title of your thoughts today..."
+              value={formTitle}
+              onChange={(e) => setFormTitle(e.target.value)}
+              maxLength={150}
+              autoFocus
+            />
+
+            {/* Mood Selector Row */}
+            <div className="writer-mood-section">
+              <label className="writer-section-label">
+                How are you feeling right now?
+              </label>
+              <div className="writer-mood-pill-group">
+                {MOOD_OPTIONS.map((m) => {
+                  const isSelected = formMood === m.value;
+                  return (
+                    <button
+                      key={m.value}
+                      type="button"
+                      className={`writer-mood-pill ${isSelected ? "selected" : ""}`}
+                      onClick={() => setFormMood(m.value)}
+                      style={{
+                        borderColor: isSelected ? m.color : undefined,
+                        backgroundColor: isSelected ? m.bg : undefined,
+                        color: isSelected ? m.color : undefined,
+                      }}
+                    >
+                      <span className="mood-pill-emoji">{m.emoji}</span>
+                      <span className="mood-pill-text">{m.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Tags Selector Row */}
+            <div className="writer-tags-section">
+              <label className="writer-section-label">
+                Add reflection tags (optional):
+              </label>
+              <div className="writer-tags-wrapper">
+                {PRESET_TAGS.map((tag) => {
+                  const isSelected = formTags.includes(tag);
+                  return (
                     <button
                       key={tag}
                       type="button"
-                      className="chip"
-                      aria-pressed={formTags.includes(tag)}
-                      onClick={() => toggleTag(tag)}
+                      className={`writer-tag-chip ${isSelected ? "selected" : ""}`}
+                      onClick={() => handleToggleTag(tag)}
                     >
-                      {tag}
+                      #{tag}
+                    </button>
+                  );
+                })}
+
+                {/* Custom tags entered by user */}
+                {formTags
+                  .filter((t) => !PRESET_TAGS.includes(t))
+                  .map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      className="writer-tag-chip selected custom"
+                      onClick={() => handleToggleTag(tag)}
+                    >
+                      #{tag} &times;
                     </button>
                   ))}
-                  {formTags
-                    .filter((t) => !PRESET_TAGS.includes(t))
-                    .map((tag) => (
-                      <button
-                        key={tag}
-                        type="button"
-                        className="chip"
-                        aria-pressed="true"
-                        onClick={() => toggleTag(tag)}
-                        aria-label={`Remove tag ${tag}`}
-                      >
-                        {tag}
-                        <X size={12} aria-hidden="true" />
-                      </button>
-                    ))}
-                </div>
-                <div className="journal-writer__tag-input">
+
+                {/* Custom Tag Input */}
+                <div className="custom-tag-input-box">
                   <input
                     type="text"
-                    className="form-input"
-                    placeholder="Add your own tag"
-                    aria-label="Custom tag"
+                    placeholder="+ Add tag"
                     value={customTagInput}
                     onChange={(e) => setCustomTagInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        addCustomTag();
-                      }
-                    }}
+                    onKeyDown={handleAddCustomTag}
                     maxLength={25}
-                    disabled={formTags.length >= MAX_TAGS}
                   />
+                  {customTagInput && (
+                    <button type="button" onClick={handleAddCustomTag}>
+                      +
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Inspiration Prompt Chips */}
+            <div className="writer-prompts-tray">
+              <div className="prompts-tray-header">
+                <HelpCircle size={14} />
+                <span>Need inspiration? Click a prompt to get started:</span>
+              </div>
+              <div className="prompts-chips-scroll">
+                {WRITING_PROMPTS.map((prompt, idx) => (
                   <button
+                    key={idx}
                     type="button"
-                    className="btn btn-secondary"
-                    onClick={addCustomTag}
-                    disabled={!customTagInput.trim() || formTags.length >= MAX_TAGS}
+                    className="prompt-chip-btn"
+                    onClick={() => {
+                      setFormContent((prev) =>
+                        prev ? `${prev}\n\n*${prompt}*\n` : `*${prompt}*\n`
+                      );
+                    }}
                   >
-                    Add
+                    "{prompt}"
                   </button>
-                </div>
-              </fieldset>
-            </section>
-
-            <section className="card">
-              <h2 className="form-label">Need a starting point?</h2>
-              <ul className="journal-prompts">
-                {WRITING_PROMPTS.map((prompt) => (
-                  <li key={prompt}>
-                    <button type="button" className="journal-prompts__item" onClick={() => insertPrompt(prompt)}>
-                      {prompt}
-                    </button>
-                  </li>
                 ))}
-              </ul>
-            </section>
-          </aside>
-        </form>
-        {toastNode}
-      </div>
-    );
-  }
+              </div>
+            </div>
 
-  /* ------------------------------------------------------------------ List */
-  return (
-    <div className="page journal">
-      <PageHeader
-        eyebrow="Wellbeing"
-        title="Journal"
-        subtitle={
-          <span className="journal__private">
-            <Lock size={14} aria-hidden="true" />
-            Private to your account. Counselors can't see your journal.
-          </span>
-        }
-        actions={
-          <button type="button" className="btn btn-primary" onClick={() => openWriter()}>
-            <PenLine size={16} aria-hidden="true" />
-            New entry
-          </button>
-        }
-      />
+            {/* Text Editor Area */}
+            <div className="writer-textarea-wrapper">
+              <textarea
+                className="writer-textarea"
+                placeholder="Pour your heart out, breathe freely, and reflect without judgment. Everything you write here is strictly private and stored securely..."
+                value={formContent}
+                onChange={(e) => setFormContent(e.target.value)}
+                rows={14}
+              />
+            </div>
 
-      <div className="stat-grid">
-        <StatTile label="Total entries" icon={BookOpen} value={loading ? "…" : stats.total} meta="All time" />
-        <StatTile
-          label="This month"
-          icon={CalendarDays}
-          value={loading ? "…" : stats.thisMonth}
-          meta={new Date().toLocaleString("en-US", { month: "long", year: "numeric" })}
-        />
-        <StatTile
-          label="Last entry"
-          icon={Clock}
-          value={loading ? "…" : stats.latestDate ? formatDate(stats.latestDate) : "—"}
-          meta={stats.latestDate ? "Most recent reflection" : "No entries yet"}
-        />
-      </div>
-
-      <section className="card journal-toolbar" aria-label="Search and filter entries">
-        <div className="journal-toolbar__search">
-          <Search size={16} className="journal-toolbar__search-icon" aria-hidden="true" />
-          <input
-            type="search"
-            className="form-input"
-            placeholder="Search titles and entries"
-            aria-label="Search entries"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </div>
-        <select
-          className="form-select"
-          aria-label="Filter by mood"
-          value={selectedMoodFilter}
-          onChange={(e) => setSelectedMoodFilter(e.target.value)}
-        >
-          <option value="All">All moods</option>
-          {MOOD_OPTIONS.map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.value}
-            </option>
-          ))}
-        </select>
-        <select
-          className="form-select"
-          aria-label="Filter by tag"
-          value={selectedTagFilter}
-          onChange={(e) => setSelectedTagFilter(e.target.value)}
-        >
-          <option value="All">All tags</option>
-          {PRESET_TAGS.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
-        <select
-          className="form-select"
-          aria-label="Sort entries"
-          value={sortOrder}
-          onChange={(e) => setSortOrder(e.target.value)}
-        >
-          <option value="latest">Newest first</option>
-          <option value="oldest">Oldest first</option>
-          <option value="title">Title A–Z</option>
-        </select>
-      </section>
-
-      {loading ? (
-        <div className="card journal__loading">
-          <span className="spinner" aria-hidden="true" />
-          Loading your entries…
-        </div>
-      ) : loadError ? (
-        <div className="alert alert-danger" role="alert">
-          <AlertCircle size={16} aria-hidden="true" />
-          <span>Your journal could not be loaded. Refresh the page to try again.</span>
-        </div>
-      ) : filteredEntries.length === 0 ? (
-        <div className="card empty-state">
-          <span className="empty-state__icon" aria-hidden="true">
-            <BookOpen size={22} />
-          </span>
-          <p className="empty-state__title">{filtersActive ? "No matching entries" : "No entries yet"}</p>
-          <p className="empty-state__text">
-            {filtersActive
-              ? "Try a different search or clear the filters."
-              : "Writing things down can help you untangle stress and notice what matters. Start whenever you're ready."}
-          </p>
-          {filtersActive ? (
-            <button type="button" className="btn btn-secondary" onClick={resetFilters}>
-              Clear filters
-            </button>
-          ) : (
-            <button type="button" className="btn btn-primary" onClick={() => openWriter()}>
-              <PenLine size={16} aria-hidden="true" />
-              Write your first entry
-            </button>
-          )}
-        </div>
+            {/* Writer Footer Metrics */}
+            <div className="writer-metrics-bar">
+              <div className="metrics-left">
+                <span>
+                  <strong>{wordCount}</strong> {wordCount === 1 ? "word" : "words"}
+                </span>
+                <span className="dot-divider">•</span>
+                <span>
+                  <strong>{charCount}</strong> characters
+                </span>
+                <span className="dot-divider">•</span>
+                <span>
+                  ~{Math.max(1, Math.ceil(wordCount / 180))} min read
+                </span>
+              </div>
+              <div className="metrics-right">
+                <span>Reflecting as {user?.name || "Student"}</span>
+              </div>
+            </div>
+          </div>
+        </motion.div>
       ) : (
-        <ul className="journal-grid">
-          {filteredEntries.map((entry) => {
-            const content = typeof entry.content === "string" ? entry.content : "";
-            const words = countWords(content);
-            return (
-              <li key={entry._id} className="card card--interactive journal-card">
-                <div className="journal-card__meta">
-                  <MoodBadge mood={entry.mood} />
-                  <time dateTime={entry.createdAt}>{formatDate(entry.createdAt)}</time>
-                </div>
-                <h3 className="journal-card__title">
-                  <button type="button" className="journal-card__open" onClick={() => setReadingEntry(entry)}>
-                    {entry.title || "Untitled entry"}
-                  </button>
-                </h3>
-                <p className="journal-card__preview">{content}</p>
-                {Array.isArray(entry.tags) && entry.tags.length > 0 && (
-                  <ul className="journal-tags" aria-label="Tags">
-                    {entry.tags.map((tag) => (
-                      <li key={tag}>{tag}</li>
-                    ))}
-                  </ul>
-                )}
-                <div className="journal-card__footer">
-                  <span>
-                    {words} {words === 1 ? "word" : "words"}
-                  </span>
-                  <div className="journal-card__actions">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-icon"
-                      onClick={() => openWriter(entry)}
-                      aria-label={`Edit ${entry.title || "entry"}`}
-                    >
-                      <Pencil size={16} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-icon journal-card__delete"
-                      onClick={() => setEntryToDelete(entry)}
-                      aria-label={`Delete ${entry.title || "entry"}`}
-                    >
-                      <Trash2 size={16} aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+        /* ══════════════════════════════════════════════════════════════
+            VIEW 2: JOURNAL DASHBOARD & ENTRIES BROWSER
+           ══════════════════════════════════════════════════════════════ */
+        <div className="journal-dashboard-view">
+          {/* ── Page Hero / Header ── */}
+          <div className="journal-header-section">
+            <div className="journal-header-left">
+              <div className="journal-privacy-badge">
+                <ShieldCheck size={14} />
+                <span>100% Confidential & Encrypted</span>
+              </div>
+              <h1 className="journal-title">Your Private Journal</h1>
+              <p className="journal-subtitle">
+                A safe space to express your thoughts, process emotions, and nurture self-awareness.
+              </p>
+            </div>
 
-      <Modal
-        open={Boolean(readingEntry)}
-        onClose={() => setReadingEntry(null)}
-        size="lg"
-        title={readingEntry?.title || "Untitled entry"}
-        description={readingEntry ? formatDate(readingEntry.createdAt, true) : undefined}
-        footer={
-          readingEntry && (
-            <>
-              <button
-                type="button"
-                className="btn btn-ghost btn-danger-text modal__footer-start"
-                onClick={() => {
-                  setEntryToDelete(readingEntry);
-                  setReadingEntry(null);
-                }}
-              >
-                <Trash2 size={16} aria-hidden="true" />
-                Delete
-              </button>
-              <button type="button" className="btn btn-primary" onClick={() => openWriter(readingEntry)}>
-                <Pencil size={16} aria-hidden="true" />
-                Edit
-              </button>
-            </>
-          )
-        }
-      >
-        {readingEntry && (
-          <>
-            <div className="journal-reader__meta">
-              <MoodBadge mood={readingEntry.mood} />
-              {Array.isArray(readingEntry.tags) && readingEntry.tags.length > 0 && (
-                <ul className="journal-tags" aria-label="Tags">
-                  {readingEntry.tags.map((tag) => (
-                    <li key={tag}>{tag}</li>
-                  ))}
-                </ul>
+            <button className="btn-write-entry" onClick={handleOpenNewEntry}>
+              <PenLine size={18} />
+              <span>Write New Entry</span>
+            </button>
+          </div>
+
+          {/* ── Summary Stats Row ── */}
+          <div className="journal-stats-grid">
+            <div className="journal-stat-card">
+              <div className="stat-icon-circle lavender">
+                <BookOpen size={22} />
+              </div>
+              <div>
+                <p className="stat-label">Total Journal Entries</p>
+                <p className="stat-number">{stats.total}</p>
+                <span className="stat-hint">Reflections preserved</span>
+              </div>
+            </div>
+
+            <div className="journal-stat-card">
+              <div className="stat-icon-circle mint">
+                <Calendar size={22} />
+              </div>
+              <div>
+                <p className="stat-label">Entries This Month</p>
+                <p className="stat-number">{stats.thisMonth}</p>
+                <span className="stat-hint">
+                  {new Date().toLocaleString("en-US", { month: "long" })} activity
+                </span>
+              </div>
+            </div>
+
+            <div className="journal-stat-card">
+              <div className="stat-icon-circle peach">
+                <Clock size={22} />
+              </div>
+              <div>
+                <p className="stat-label">Latest Reflection</p>
+                <p className="stat-date-text">
+                  {stats.latestDate ? formatDate(stats.latestDate) : "No entries yet"}
+                </p>
+                <span className="stat-hint">
+                  {stats.latestDate ? "Keep your momentum going" : "Start today"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* ── Search, Filters, and Controls Toolbar ── */}
+          <div className="journal-toolbar">
+            {/* Search Box */}
+            <div className="journal-search-box">
+              <Search size={18} className="search-icon" />
+              <input
+                type="text"
+                placeholder="Search reflections by title or content..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              {searchQuery && (
+                <button
+                  className="search-clear-btn"
+                  onClick={() => setSearchQuery("")}
+                >
+                  <X size={15} />
+                </button>
               )}
             </div>
-            <div className="journal-reader__content">{readingEntry.content}</div>
-          </>
-        )}
-      </Modal>
 
-      <Modal
-        open={Boolean(entryToDelete)}
-        onClose={() => !isDeleting && setEntryToDelete(null)}
-        dismissible={!isDeleting}
-        size="sm"
-        title="Delete this entry?"
-        description={`"${entryToDelete?.title || "This entry"}" will be permanently deleted. This can't be undone.`}
-        footer={
-          <>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => setEntryToDelete(null)}
-              disabled={isDeleting}
+            {/* Filter Controls Group */}
+            <div className="journal-filter-group">
+              {/* Mood Filter */}
+              <div className="select-wrapper">
+                <label>Mood:</label>
+                <select
+                  value={selectedMoodFilter}
+                  onChange={(e) => setSelectedMoodFilter(e.target.value)}
+                >
+                  <option value="All">All Moods</option>
+                  {MOOD_OPTIONS.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.emoji} {m.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Tag Filter */}
+              <div className="select-wrapper">
+                <label>Tag:</label>
+                <select
+                  value={selectedTagFilter}
+                  onChange={(e) => setSelectedTagFilter(e.target.value)}
+                >
+                  <option value="All">All Tags</option>
+                  {PRESET_TAGS.map((t) => (
+                    <option key={t} value={t}>
+                      #{t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Sort Order */}
+              <div className="select-wrapper">
+                <label>Sort:</label>
+                <select
+                  value={sortOrder}
+                  onChange={(e) => setSortOrder(e.target.value)}
+                >
+                  <option value="latest">Newest First</option>
+                  <option value="oldest">Oldest First</option>
+                  <option value="title">By Title (A-Z)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* ── Journal Entries Content Area ── */}
+          {loading ? (
+            <div className="journal-loading-state">
+              <div className="journal-spinner" />
+              <p>Loading your private reflections...</p>
+            </div>
+          ) : !filteredEntries || filteredEntries.length === 0 ? (
+            /* Empty State */
+            <div className="journal-empty-card">
+              <div className="empty-icon-wrapper">
+                <BookOpen size={48} />
+              </div>
+              <h3>
+                {searchQuery || selectedMoodFilter !== "All" || selectedTagFilter !== "All"
+                  ? "No matching entries found"
+                  : "Your journal is ready for your thoughts"}
+              </h3>
+              <p>
+                {searchQuery || selectedMoodFilter !== "All" || selectedTagFilter !== "All"
+                  ? "Try resetting your search query or filters to see all your reflections."
+                  : "Writing is a powerful tool to untangle stress, recognize joy, and stay present. Start your very first entry whenever you feel ready."}
+              </p>
+              {searchQuery || selectedMoodFilter !== "All" || selectedTagFilter !== "All" ? (
+                <button
+                  className="btn-reset-filters"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSelectedMoodFilter("All");
+                    setSelectedTagFilter("All");
+                  }}
+                >
+                  Clear Filters
+                </button>
+              ) : (
+                <button className="btn-empty-write" onClick={handleOpenNewEntry}>
+                  <PenLine size={16} />
+                  <span>Write Your First Entry</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            /* Journal Cards Grid */
+            <div className="journal-entries-grid">
+              {filteredEntries.map((entry) => {
+                const moodInfo = getMoodInfo(entry?.mood);
+                const contentStr = typeof entry?.content === "string" ? entry.content : "";
+                const entryWordCount = contentStr.trim()
+                  ? contentStr.trim().split(/\s+/).filter(Boolean).length
+                  : 0;
+
+                return (
+                  <motion.div
+                    key={entry._id}
+                    className="journal-entry-card"
+                    layout
+                    initial={{ opacity: 0, y: 15 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.25 }}
+                    onClick={() => setReadingEntry(entry)}
+                  >
+                    {/* Card Top: Mood badge + Date */}
+                    <div className="entry-card-header">
+                      <span
+                        className="entry-mood-badge"
+                        style={{
+                          backgroundColor: moodInfo.bg,
+                          color: moodInfo.color,
+                        }}
+                      >
+                        <span className="mood-badge-emoji">{moodInfo.emoji}</span>
+                        <span>{moodInfo.label}</span>
+                      </span>
+
+                      <span className="entry-date-badge">
+                        {formatDate(entry.createdAt)}
+                      </span>
+                    </div>
+
+                    {/* Card Title */}
+                    <h3 className="entry-card-title">{entry?.title || "Untitled Entry"}</h3>
+
+                    {/* Card Preview Text */}
+                    <p className="entry-card-preview">{contentStr}</p>
+
+                    {/* Tags List */}
+                    {Array.isArray(entry?.tags) && entry.tags.length > 0 && (
+                      <div className="entry-card-tags">
+                        {entry.tags.map((tag) => (
+                          <span key={tag} className="entry-tag-pill">
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Card Footer */}
+                    <div className="entry-card-footer">
+                      <span className="entry-meta-count">
+                        {entryWordCount} words • ~{Math.max(1, Math.ceil(entryWordCount / 180))} min read
+                      </span>
+
+                      <div
+                        className="entry-actions-row"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          className="card-action-btn edit"
+                          onClick={() => handleOpenEditEntry(entry)}
+                          title="Edit Entry"
+                        >
+                          <Edit3 size={15} />
+                        </button>
+                        <button
+                          className="card-action-btn delete"
+                          onClick={() => setEntryToDelete(entry)}
+                          title="Delete Entry"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════
+          MODAL 1: FULL READER VIEW
+         ══════════════════════════════════════════════════════════════ */}
+      <AnimatePresence>
+        {readingEntry && (
+          <div
+            className="journal-modal-overlay"
+            onClick={() => setReadingEntry(null)}
+          >
+            <motion.div
+              className="journal-reader-modal"
+              initial={{ scale: 0.94, opacity: 0, y: 20 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.94, opacity: 0, y: 20 }}
+              onClick={(e) => e.stopPropagation()}
             >
-              Cancel
-            </button>
-            <button type="button" className="btn btn-danger" onClick={handleConfirmDelete} disabled={isDeleting}>
-              {isDeleting ? "Deleting…" : "Delete entry"}
-            </button>
-          </>
-        }
-      />
+              <div className="reader-modal-header">
+                <div className="reader-meta-group">
+                  {(() => {
+                    const mood = getMoodInfo(readingEntry.mood);
+                    return (
+                      <span
+                        className="entry-mood-badge"
+                        style={{
+                          backgroundColor: mood.bg,
+                          color: mood.color,
+                        }}
+                      >
+                        <span>{mood.emoji}</span>
+                        <span>{mood.label}</span>
+                      </span>
+                    );
+                  })()}
+                  <span className="reader-date-label">
+                    {formatFullDate(readingEntry.createdAt)}
+                  </span>
+                </div>
 
-      {toastNode}
+                <div className="reader-header-actions">
+                  <button
+                    className="reader-btn edit"
+                    onClick={() => handleOpenEditEntry(readingEntry)}
+                  >
+                    <Edit3 size={15} />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    className="reader-btn delete"
+                    onClick={() => setEntryToDelete(readingEntry)}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                  <button
+                    className="reader-close-btn"
+                    onClick={() => setReadingEntry(null)}
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="reader-modal-body">
+                <h2 className="reader-entry-title">{readingEntry?.title || "Untitled Entry"}</h2>
+
+                {Array.isArray(readingEntry?.tags) && readingEntry.tags.length > 0 && (
+                  <div className="reader-tags-tray">
+                    {readingEntry.tags.map((t) => (
+                      <span key={t} className="entry-tag-pill">
+                        #{t}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="reader-content-text">
+                  {(readingEntry?.content || "").split("\n").map((para, i) => (
+                    <p key={i}>{para || "\u00A0"}</p>
+                  ))}
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ══════════════════════════════════════════════════════════════
+          MODAL 2: DELETE CONFIRMATION DIALOG
+         ══════════════════════════════════════════════════════════════ */}
+      <AnimatePresence>
+        {entryToDelete && (
+          <div
+            className="journal-modal-overlay"
+            onClick={() => !isDeleting && setEntryToDelete(null)}
+          >
+            <motion.div
+              className="journal-delete-modal"
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="delete-modal-icon">
+                <Trash2 size={24} />
+              </div>
+              <h3>Delete Journal Entry?</h3>
+              <p>
+                Are you sure you want to delete <strong>"{entryToDelete?.title || "this entry"}"</strong>?
+                This action is permanent and your entry cannot be recovered.
+              </p>
+
+              <div className="delete-modal-actions">
+                <button
+                  className="btn-modal-cancel"
+                  onClick={() => setEntryToDelete(null)}
+                  disabled={isDeleting}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="btn-modal-confirm-delete"
+                  onClick={handleConfirmDelete}
+                  disabled={isDeleting}
+                >
+                  {isDeleting ? "Deleting..." : "Delete Entry"}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

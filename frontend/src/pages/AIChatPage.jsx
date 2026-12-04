@@ -1,54 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
-import { Send, Trash2, Bot, Heart, Info, AlertCircle } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import axios from "../api/axiosClient";
-import PageHeader from "../components/ui/PageHeader";
-import "./AIChatPage.css";
-
-const GREETING =
-  "Hello! I'm here to support you with any mental health or emotional wellbeing concerns. Whether you're feeling stressed, anxious, overwhelmed, or just need someone to talk to, I'm here to listen and help. How are you feeling today?";
-
-const greetingMessage = () => ({
-  role: "assistant",
-  content: GREETING,
-  timestamp: new Date().toISOString(),
-  safetyAssessment: null,
-});
-
-const formatTime = (value) =>
-  new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
-/** Shown under an assistant reply when the safety screen flagged risk. */
-const CrisisCard = () => (
-  <div className="chat-crisis" role="region" aria-label="Crisis Support Resources">
-    <p className="chat-crisis__title">
-      <Heart size={16} aria-hidden="true" />
-      Support Resources Available
-    </p>
-    <p className="chat-crisis__text">
-      You don't have to go through this alone. If you're feeling overwhelmed, having thoughts of
-      self-harm, or are in distress, confidential help is available 24/7.
-    </p>
-    <ul className="chat-crisis__lines">
-      <li>
-        <strong>National 988 Suicide & Crisis Lifeline</strong>
-        <span>
-          Call or text <strong>988</strong> (free, confidential, 24/7)
-        </span>
-      </li>
-      <li>
-        <strong>Crisis Text Line</strong>
-        <span>
-          Text <strong>HOME</strong> to <strong>741741</strong>
-        </span>
-      </li>
-    </ul>
-    <Link to="/support" className="btn btn-danger btn-sm">
-      Connect with Campus Counselor
-    </Link>
-  </div>
-);
+import { FiSend, FiTrash2, FiUser, FiCpu } from "react-icons/fi";
 
 const AIChatPage = () => {
   const { user } = useAuth();
@@ -58,57 +11,65 @@ const AIChatPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const messagesEndRef = useRef(null);
-  const inputRef = useRef(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
+    scrollToBottom();
   }, [messages, isLoading]);
 
-  const userId = user?._id;
-
-  // Keyed on the id, not the user object, so a new object for the same
-  // student does not reload (and reset) the conversation.
   useEffect(() => {
-    if (!userId) return;
+    if (!user || !user._id) return;
 
-    const savedMessages = localStorage.getItem(`aiChatMessages_${userId}`);
+    const userChatKey = `aiChatMessages_${user._id}`;
+    const savedMessages = localStorage.getItem(userChatKey);
+
     if (savedMessages) {
       try {
-        const parsed = JSON.parse(savedMessages);
-        setMessages(Array.isArray(parsed) ? parsed : []);
+        const parsedMessages = JSON.parse(savedMessages);
+        setMessages(Array.isArray(parsedMessages) ? parsedMessages : []);
       } catch {
         setMessages([]);
       }
     } else {
-      setMessages([greetingMessage()]);
+      setMessages([
+        {
+          role: "assistant",
+          content:
+            "Hello! I'm here to support you with any mental health or emotional wellbeing concerns. Whether you're feeling stressed, anxious, overwhelmed, or just need someone to talk to, I'm here to listen and help. How are you feeling today?",
+          timestamp: new Date().toISOString(),
+          safetyAssessment: null,
+        },
+      ]);
     }
-    setChatOwnerId(userId);
-  }, [userId]);
+    setChatOwnerId(user._id);
+  }, [user]);
 
   useEffect(() => {
-    if (!userId || chatOwnerId !== userId) return;
-    const key = `aiChatMessages_${userId}`;
+    if (!user?._id || chatOwnerId !== user._id) return;
+
+    const userChatKey = `aiChatMessages_${user._id}`;
     if (messages.some((message) => message.role === "user")) {
-      localStorage.setItem(key, JSON.stringify(messages));
+      localStorage.setItem(userChatKey, JSON.stringify(messages));
     } else {
-      localStorage.removeItem(key);
+      localStorage.removeItem(userChatKey);
     }
-  }, [messages, userId, chatOwnerId]);
-
-  // Grow the composer with its content, up to a limit.
-  useEffect(() => {
-    const el = inputRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
-  }, [inputMessage]);
+  }, [messages, user, chatOwnerId]);
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
+
     if (!inputMessage.trim() || isLoading) return;
 
     const trimmedContent = inputMessage.trim();
-    const userMessage = { role: "user", content: trimmedContent, timestamp: new Date().toISOString() };
+
+    const userMessage = {
+      role: "user",
+      content: trimmedContent,
+      timestamp: new Date().toISOString(),
+    };
 
     setMessages((prev) => [...prev, userMessage]);
     setInputMessage("");
@@ -120,19 +81,23 @@ const AIChatPage = () => {
         message: userMessage.content,
         conversationHistory: messages,
       });
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: response.data.reply,
-          timestamp: response.data.timestamp || new Date().toISOString(),
-          safetyAssessment: response.data.safetyAssessment || null,
-        },
-      ]);
+
+      const aiMessage = {
+        role: "assistant",
+        content: response.data.reply,
+        timestamp: response.data.timestamp || new Date().toISOString(),
+        safetyAssessment: response.data.safetyAssessment || null,
+      };
+
+      setMessages((prev) => [...prev, aiMessage]);
     } catch (err) {
       console.error("Failed to get AI response:", err);
-      setError(err.response?.data?.message || "Failed to get response. Please try again.");
-      // Put the student's message back so it isn't lost.
+      setError(
+        err.response?.data?.message ||
+        "Failed to get response. Please try again."
+      );
+
+      // Preserve original student message in input box so it is not lost
       setInputMessage(trimmedContent);
       setMessages((prev) => prev.slice(0, -1));
     } finally {
@@ -141,131 +106,162 @@ const AIChatPage = () => {
   };
 
   const handleClearChat = () => {
-    if (!window.confirm("Are you sure you want to delete this conversation?")) return;
-    if (userId) localStorage.removeItem(`aiChatMessages_${userId}`);
-    setMessages([greetingMessage()]);
+    if (window.confirm("Are you sure you want to delete this conversation?")) {
+      // Clear user-specific chat history
+      if (user && user._id) {
+        const userChatKey = `aiChatMessages_${user._id}`;
+        localStorage.removeItem(userChatKey);
+      }
+
+      setMessages([
+        {
+          role: "assistant",
+          content:
+            "Hello! I'm here to support you with any mental health or emotional wellbeing concerns. Whether you're feeling stressed, anxious, overwhelmed, or just need someone to talk to, I'm here to listen and help. How are you feeling today?",
+          timestamp: new Date().toISOString(),
+          safetyAssessment: null,
+        },
+      ]);
+    }
   };
 
   if (!user) {
     return (
-      <div className="page">
-        <div className="card empty-state">
-          <p className="empty-state__title">Please log in</p>
-          <p className="empty-state__text">You need to be signed in to use the AI companion.</p>
+      <div className="page-container-full">
+        <div className="ai-chat-page">
+          <div className="ai-chat-background"></div>
+          <div
+            className="ai-chat-wrapper"
+            style={{ justifyContent: "center", alignItems: "center" }}
+          >
+            <div
+              className="card"
+              style={{
+                zIndex: 2,
+                background: "rgba(255,255,255,0.9)",
+                backdropFilter: "blur(10px)",
+              }}
+            >
+              <h2>Please Log In</h2>
+              <p>You need to be logged in to access AI Chat Support.</p>
+            </div>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="page chat-page">
-      <PageHeader
-        eyebrow="Support"
-        title="AI companion"
-        subtitle="A private space to talk things through. It can't replace a counselor or emergency help."
-        actions={
-          <button type="button" onClick={handleClearChat} disabled={isLoading} className="btn btn-secondary">
-            <Trash2 size={16} aria-hidden="true" />
-            Delete Chat
-          </button>
-        }
-      />
-
-      <section className="card chat" aria-label="Conversation">
-        <div className="chat__messages" aria-live="polite">
-          {messages.map((msg, index) => {
-            const isUser = msg.role === "user";
-            return (
-              <div key={index} className={`chat__group ${isUser ? "is-user" : "is-assistant"}`}>
-                <div className="chat__row">
-                  {!isUser && (
-                    <span className="chat__avatar" aria-hidden="true">
-                      <Bot size={16} />
-                    </span>
-                  )}
-                  <div className="chat__bubble">
-                    <p className="chat__text">{msg.content}</p>
-                    <time className="chat__time" dateTime={msg.timestamp}>
-                      {isUser ? "You" : "Companion"} · {formatTime(msg.timestamp)}
-                    </time>
-                  </div>
-                </div>
-
-                {!isUser && msg.safetyAssessment?.riskDetected === true && <CrisisCard />}
-
-                {!isUser && msg.safetyAssessment && msg.safetyAssessment.riskDetected === null && (
-                  <p className="chat__notice">
-                    <Info size={14} aria-hidden="true" />
-                    Safety screening was inconclusive or temporarily unavailable. Campus counseling and
-                    24/7 crisis lines (988) are always accessible.
-                  </p>
-                )}
-              </div>
-            );
-          })}
-
-          {isLoading && (
-            <div className="chat__group is-assistant">
-              <div className="chat__row">
-                <span className="chat__avatar" aria-hidden="true">
-                  <Bot size={16} />
-                </span>
-                <div className="chat__bubble">
-                  <div className="typing-indicator" aria-label="Companion is typing">
-                    <span />
-                    <span />
-                    <span />
-                  </div>
-                </div>
-              </div>
+    <div className="page-container-full">
+      <div className="ai-chat-page">
+        <div className="ai-chat-background"></div>
+        <div className="ai-chat-wrapper">
+          <div className="ai-chat-header">
+            <div className="header-content">
+              <h1
+                style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
+              >
+                <FiCpu style={{ fontSize: "1.75rem" }} /> AI Mental Health
+                Support
+              </h1>
+              <p className="subtitle">
+                Chat with our AI assistant about mental health, stress, anxiety,
+                and emotional wellbeing
+              </p>
             </div>
-          )}
-
-          <div ref={messagesEndRef} />
-        </div>
-
-        <form onSubmit={handleSendMessage} className="chat__composer">
-          {error && (
-            <div className="alert alert-danger chat__error" role="alert">
-              <AlertCircle size={16} aria-hidden="true" />
-              <span>{error}</span>
-            </div>
-          )}
-          <div className="chat__input-row">
-            <label htmlFor="chat-input" className="visually-hidden">
-              Message
-            </label>
-            <textarea
-              id="chat-input"
-              ref={inputRef}
-              value={inputMessage}
-              onChange={(e) => setInputMessage(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSendMessage(e);
-                }
-              }}
-              placeholder="Type your message... (Press Enter to send, Shift+Enter for new line)"
-              rows={1}
-              disabled={isLoading}
-              className="chat__input"
-            />
             <button
-              type="submit"
-              disabled={!inputMessage.trim() || isLoading}
-              className="btn btn-primary btn-icon chat__send"
-              aria-label="Send message"
+              onClick={handleClearChat}
+              disabled={isLoading}
+              className="btn btn-secondary btn-small"
+              style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
             >
-              <Send size={16} aria-hidden="true" />
+              <FiTrash2 /> Delete Chat
             </button>
           </div>
-          <p className="chat__hint">
-            Your chat history is kept in this browser; messages are sent to an AI service to generate
-            replies. In a crisis, call 988 or <Link to="/support">contact a campus counselor</Link>.
-          </p>
-        </form>
-      </section>
+
+          <div className="ai-chat-container">
+            <div className="messages-container">
+              {messages.map((msg, index) => (
+                <div
+                  key={index}
+                  className={`message ${msg.role === "user" ? "user-message" : "ai-message"
+                    }`}
+                >
+                  <div className="message-avatar">
+                    {msg.role === "user" ? <FiUser /> : <FiCpu />}
+                  </div>
+                  <div className="message-content">
+                    <div className="message-text">{msg.content}</div>
+                    <div className="message-timestamp">
+                      {new Date(msg.timestamp).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </div>
+                  </div>
+                </div>
+              ))}
+
+              {isLoading && (
+                <div className="message ai-message">
+                  <div className="message-avatar">
+                    <FiCpu />
+                  </div>
+                  <div className="message-content">
+                    <div className="typing-indicator">
+                      <span></span>
+                      <span></span>
+                      <span></span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div ref={messagesEndRef} />
+            </div>
+
+            {error && (
+              <div
+                className="chat-error"
+                style={{ padding: "0 20px", color: "var(--danger)" }}
+              >
+                <p>{error}</p>
+              </div>
+            )}
+
+            <form onSubmit={handleSendMessage} className="message-input-form">
+              <div className="input-wrapper">
+                <textarea
+                  value={inputMessage}
+                  onChange={(e) => setInputMessage(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendMessage(e);
+                    }
+                  }}
+                  placeholder="Type your message... (Press Enter to send, Shift+Enter for new line)"
+                  rows="1"
+                  disabled={isLoading}
+                  className="message-input"
+                />
+                <button
+                  type="submit"
+                  disabled={!inputMessage.trim() || isLoading}
+                  className="send-button"
+                  aria-label="Send message"
+                >
+                  <FiSend />
+                </button>
+              </div>
+              <div className="input-hint">
+                Ask me about stress management, coping strategies, anxiety,
+                study-life balance, or any mental health concerns
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

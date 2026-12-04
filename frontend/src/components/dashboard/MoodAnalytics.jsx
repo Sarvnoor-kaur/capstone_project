@@ -1,20 +1,30 @@
 import { useMemo, useState } from "react";
+import { motion } from "framer-motion";
 import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
+  ResponsiveContainer, BarChart, Bar,
 } from "recharts";
-import { TrendingUp, TrendingDown, Minus } from "lucide-react";
+import {
+  TrendingUp, Calendar, Target, Zap, PieChart as PieIcon,
+  Activity, BarChart2,
+} from "lucide-react";
 import MoodDistributionChart from "../MoodDistributionChart";
-import ChartTooltip from "../charts/ChartTooltip";
-import { CHART, axisProps, gridProps, lineDot, lineActiveDot, getMood } from "../../theme/chartTheme";
+import MoodRadarChart from "../MoodRadarChart";
 import "./MoodAnalytics.css";
+
+const AnalyticsTooltip = ({ active, payload, label }) => {
+  if (active && payload && payload.length && payload[0].value != null) {
+    return (
+      <div className="analytics-tooltip">
+        <p className="tooltip-day">{label}</p>
+        <p className="tooltip-score">
+          Score: <strong>{payload[0].value}/5</strong>
+        </p>
+      </div>
+    );
+  }
+  return null;
+};
 
 const parseMoodValue = (val) => {
   if (typeof val === "number") return val;
@@ -70,194 +80,265 @@ const processMoodData = (moods, now) => {
   return last7Days;
 };
 
-const getWeeklyStats = (moodData) => {
-  const empty = { avg: "0", highest: "0", entries: 0, trend: "neutral" };
-  if (!moodData.length) return empty;
+const MoodAnalytics = ({ moods = [], loading = false, error = "" }) => {
+  const [activeChart, setActiveChart] = useState("trend");
+  const [today] = useState(() => new Date());
+  const moodData = useMemo(() => processMoodData(moods, today), [moods, today]);
+  const rawEntries = moods;
 
-  const validDays = moodData.filter((d) => d.score !== null);
-  if (!validDays.length) return empty;
+  const getWeeklyStats = () => {
+    if (!moodData.length) {
+      return { avg: "0", highest: "0", entries: 0, trend: "neutral" };
+    }
 
-  const avg = validDays.reduce((s, d) => s + d.score, 0) / validDays.length;
-  const highest = Math.max(...validDays.map((d) => d.score));
-  const entries = moodData.reduce((s, d) => s + d.entries, 0);
+    const validDays = moodData.filter((d) => d.score !== null);
+    if (!validDays.length)
+      return { avg: "0", highest: "0", entries: 0, trend: "neutral" };
 
-  const firstHalf = validDays.slice(0, Math.ceil(validDays.length / 2));
-  const secondHalf = validDays.slice(Math.ceil(validDays.length / 2));
-  const firstAvg = firstHalf.reduce((s, d) => s + d.score, 0) / (firstHalf.length || 1);
-  const secondAvg = secondHalf.reduce((s, d) => s + d.score, 0) / (secondHalf.length || 1);
-  // A trend needs at least two days with check-ins to compare.
-  const trend =
-    validDays.length < 2
-      ? "neutral"
-      : secondAvg > firstAvg
+    const avg =
+      validDays.reduce((s, d) => s + d.score, 0) / validDays.length;
+    const highest = Math.max(...validDays.map((d) => d.score));
+    const entries = moodData.reduce((s, d) => s + d.entries, 0);
+
+    const firstHalf = validDays.slice(0, Math.ceil(validDays.length / 2));
+    const secondHalf = validDays.slice(Math.ceil(validDays.length / 2));
+    const firstAvg =
+      firstHalf.reduce((s, d) => s + d.score, 0) / (firstHalf.length || 1);
+    const secondAvg =
+      secondHalf.reduce((s, d) => s + d.score, 0) / (secondHalf.length || 1);
+    const trend =
+      secondAvg > firstAvg
         ? "up"
         : secondAvg < firstAvg
           ? "down"
           : "neutral";
 
-  return { avg: avg.toFixed(1), highest: highest.toFixed(1), entries, trend };
-};
+    return {
+      avg: avg.toFixed(1),
+      highest: highest.toFixed(1),
+      entries: entries,
+      trend,
+    };
+  };
 
-const TREND = {
-  up: { icon: TrendingUp, label: "Improving" },
-  down: { icon: TrendingDown, label: "Dipping" },
-  neutral: { icon: Minus, label: "Steady" },
-};
-
-const VIEWS = [
-  { id: "trend", label: "Trend" },
-  { id: "bar", label: "Check-ins" },
-  { id: "breakdown", label: "Breakdown" },
-];
-
-const MoodAnalytics = ({ moods = [], loading = false, error = "", action = null }) => {
-  const [activeChart, setActiveChart] = useState("trend");
-  const [today] = useState(() => new Date());
-  const moodData = useMemo(() => processMoodData(moods, today), [moods, today]);
-  const stats = getWeeklyStats(moodData);
-  const trend = TREND[stats.trend];
-  const TrendIcon = trend.icon;
-  const hasData = stats.entries > 0;
+  const stats = getWeeklyStats();
 
   return (
-    <section
-      id="mood-analytics-section"
-      className="card mood-analytics"
-      data-section="mood-analytics-section"
-      aria-labelledby="mood-analytics-title"
-    >
-      <div className="card-header">
-        <div>
-          <h2 className="card-title" id="mood-analytics-title">
-            Mood this week
-          </h2>
-          <p className="card-subtitle">Your check-ins over the last 7 days</p>
-        </div>
-        <div className="mood-analytics__controls">
-          <div className="segmented" role="group" aria-label="Chart view">
-            {VIEWS.map((view) => (
-              <button
-                key={view.id}
-                type="button"
-                className={activeChart === view.id ? "active" : ""}
-                aria-pressed={activeChart === view.id}
-                onClick={() => setActiveChart(view.id)}
-              >
-                {view.label}
-              </button>
-            ))}
+    <section id="mood-analytics-section" className="mood-analytics-section" data-section="mood-analytics-section">
+      <div className="analytics-header">
+        <div className="analytics-header-content">
+          <div className="analytics-badge">
+            <Activity size={16} />
+            <span>Real-time Analytics</span>
           </div>
-          {action}
+          <h2 className="analytics-title">Weekly Mood Analytics & Progress</h2>
+          <p className="analytics-subtitle">
+            Visual trends, emotional balance, and comprehensive weekly tracking
+          </p>
         </div>
       </div>
 
-      <dl className="mood-analytics__stats">
-        <div>
-          <dt>Weekly average</dt>
-          <dd>{hasData ? `${stats.avg} / 5` : "—"}</dd>
+      {/* Stats Cards */}
+      <div className="analytics-stats-row">
+        <div className="analytics-stat-card">
+          <div className="stat-card-icon lavender">
+            <TrendingUp size={20} />
+          </div>
+          <div>
+            <p className="stat-card-label">Weekly Average</p>
+            <p className="stat-card-value">
+              {stats.entries ? `${stats.avg}/5` : "No data"}
+            </p>
+          </div>
         </div>
-        <div>
-          <dt>Best day</dt>
-          <dd>{hasData ? `${stats.highest} / 5` : "—"}</dd>
-        </div>
-        <div>
-          <dt>Check-ins</dt>
-          <dd>{stats.entries}</dd>
-        </div>
-        <div>
-          <dt>Trend</dt>
-          <dd className={`mood-analytics__trend is-${stats.trend}`}>
-            {hasData ? (
-              <>
-                <TrendIcon size={16} aria-hidden="true" /> {trend.label}
-              </>
-            ) : (
-              "—"
-            )}
-          </dd>
-        </div>
-      </dl>
 
-      <div className="mood-analytics__chart">
+        <div className="analytics-stat-card">
+          <div className="stat-card-icon mint">
+            <Target size={20} />
+          </div>
+          <div>
+            <p className="stat-card-label">Highest Score</p>
+            <p className="stat-card-value">
+              {stats.entries ? `${stats.highest}/5` : "No data"}
+            </p>
+          </div>
+        </div>
+
+        <div className="analytics-stat-card">
+          <div className="stat-card-icon peach">
+            <Calendar size={20} />
+          </div>
+          <div>
+            <p className="stat-card-label">Check-ins This Week</p>
+            <p className="stat-card-value">{stats.entries}</p>
+          </div>
+        </div>
+
+        <div className="analytics-stat-card">
+          <div className="stat-card-icon purple">
+            <Zap size={20} />
+          </div>
+          <div>
+            <p className="stat-card-label">Trend</p>
+            <p className="stat-card-value trend-value">
+              {stats.entries === 0
+                ? "No data"
+                : stats.trend === "up"
+                ? "📈 Improving"
+                : stats.trend === "down"
+                  ? "📉 Dip"
+                  : "➡️ Steady"}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Chart Tabs */}
+      <div className="chart-tabs">
+        <button
+          className={`chart-tab ${activeChart === "trend" ? "active" : ""}`}
+          onClick={() => setActiveChart("trend")}
+        >
+          <TrendingUp size={16} />
+          <span>Mood Journey</span>
+        </button>
+        <button
+          className={`chart-tab ${activeChart === "bar" ? "active" : ""}`}
+          onClick={() => setActiveChart("bar")}
+        >
+          <BarChart2 size={16} />
+          <span>Daily Frequency</span>
+        </button>
+        <button
+          className={`chart-tab ${activeChart === "breakdown" ? "active" : ""}`}
+          onClick={() => setActiveChart("breakdown")}
+        >
+          <PieIcon size={16} />
+          <span>Emotional Balance & Breakdown</span>
+        </button>
+      </div>
+
+      {/* Chart Canvas Area */}
+      <div className="chart-container">
         {loading ? (
-          <div className="chart-empty">Loading your mood trends…</div>
+          <div className="analytics-empty-state">
+            Loading your mood trends...
+          </div>
         ) : error && moods.length === 0 ? (
-          <div className="chart-empty" role="alert">
+          <div className="analytics-empty-state" role="alert">
             Mood trends are unavailable right now.
           </div>
-        ) : !hasData ? (
-          <div className="chart-empty">Your mood trend will appear after your first check-in.</div>
+        ) : stats.entries === 0 ? (
+          <div className="analytics-empty-state">
+            Your mood trends will appear after your first check-in.
+          </div>
         ) : activeChart === "trend" ? (
-          <ResponsiveContainer width="100%" height={260} minWidth={0}>
-            <AreaChart data={moodData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-              <CartesianGrid {...gridProps} />
-              <XAxis dataKey="day" {...axisProps} />
-              <YAxis
-                domain={[1, 5]}
-                ticks={[1, 2, 3, 4, 5]}
-                {...axisProps}
-                axisLine={false}
-                padding={{ top: 8, bottom: 8 }}
-              />
-              <Tooltip
-                cursor={{ stroke: CHART.axis, strokeWidth: 1 }}
-                content={
-                  <ChartTooltip
-                    render={(d) =>
-                      d.score == null ? (
-                        "No check-in"
-                      ) : (
-                        <>
-                          <strong>{d.score} / 5</strong> · {getMood(d.score).label}
-                        </>
-                      )
-                    }
-                  />
-                }
-              />
-              <Area
-                type="monotone"
-                dataKey="score"
-                stroke={CHART.primary}
-                strokeWidth={2}
-                fill={CHART.primaryWash}
-                fillOpacity={1}
-                connectNulls
-                dot={lineDot}
-                activeDot={lineActiveDot}
-                isAnimationActive={false}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+          <div className="chart-canvas-wrapper" style={{ width: "100%", height: "340px", minWidth: 0 }}>
+            <ResponsiveContainer width="100%" height={340} minWidth={0} minHeight={260} initialDimension={{ width: 600, height: 340 }}>
+              <AreaChart
+                data={moodData}
+                margin={{ top: 20, right: 30, left: -10, bottom: 0 }}
+              >
+                <defs>
+                  <linearGradient id="moodGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#A99BEA" stopOpacity={0.45} />
+                    <stop offset="95%" stopColor="#A99BEA" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="rgba(220, 214, 247, 0.5)"
+                />
+                <XAxis
+                  dataKey="day"
+                  stroke="#6B7280"
+                  fontSize={13}
+                  fontWeight={600}
+                  tickLine={false}
+                />
+                <YAxis
+                  domain={[0, 5]}
+                  ticks={[1, 2, 3, 4, 5]}
+                  stroke="#6B7280"
+                  fontSize={13}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <Tooltip content={<AnalyticsTooltip />} />
+                <Area
+                  type="monotone"
+                  dataKey="score"
+                  stroke="#8B7FD9"
+                  strokeWidth={3}
+                  fillOpacity={1}
+                  fill="url(#moodGradient)"
+                  connectNulls
+                  dot={{
+                    fill: "#A99BEA",
+                    strokeWidth: 2,
+                    stroke: "white",
+                    r: 6,
+                  }}
+                  activeDot={{
+                    r: 8,
+                    fill: "#6B58CD",
+                    stroke: "white",
+                    strokeWidth: 3,
+                  }}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
         ) : activeChart === "bar" ? (
-          <ResponsiveContainer width="100%" height={260} minWidth={0}>
-            <BarChart data={moodData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-              <CartesianGrid {...gridProps} />
-              <XAxis dataKey="day" {...axisProps} />
-              <YAxis allowDecimals={false} {...axisProps} axisLine={false} />
-              <Tooltip
-                cursor={{ fill: CHART.grid, opacity: 0.4 }}
-                content={
-                  <ChartTooltip
-                    render={(d) => (
-                      <>
-                        <strong>{d.entries}</strong> check-in{d.entries === 1 ? "" : "s"}
-                      </>
-                    )}
-                  />
-                }
-              />
-              <Bar
-                dataKey="entries"
-                fill={CHART.primary}
-                radius={[4, 4, 0, 0]}
-                maxBarSize={32}
-                isAnimationActive={false}
-              />
-            </BarChart>
-          </ResponsiveContainer>
+          <div className="chart-canvas-wrapper" style={{ width: "100%", height: "340px", minWidth: 0 }}>
+            <ResponsiveContainer width="100%" height={340} minWidth={0} minHeight={260} initialDimension={{ width: 600, height: 340 }}>
+              <BarChart
+                data={moodData}
+                margin={{ top: 20, right: 30, left: -10, bottom: 0 }}
+              >
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="rgba(220, 214, 247, 0.5)"
+                />
+                <XAxis
+                  dataKey="day"
+                  stroke="#6B7280"
+                  fontSize={13}
+                  fontWeight={600}
+                  tickLine={false}
+                />
+                <YAxis
+                  stroke="#6B7280"
+                  fontSize={13}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <Tooltip content={<AnalyticsTooltip />} />
+                <Bar dataKey="entries" fill="#A99BEA" radius={[8, 8, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         ) : (
-          <MoodDistributionChart entries={moods} height={240} />
+          <div className="breakdown-grid-wrapper">
+            <div className="breakdown-card">
+              <h4 className="breakdown-card-title">Mood Distribution</h4>
+              <p className="breakdown-card-subtitle">
+                Recent mood distribution (up to 14 check-ins)
+              </p>
+              <div style={{ width: "100%", height: "320px", minWidth: 0 }}>
+                <MoodDistributionChart entries={rawEntries} />
+              </div>
+            </div>
+            <div className="breakdown-card">
+              <h4 className="breakdown-card-title">360° Mood Balance Radar</h4>
+              <p className="breakdown-card-subtitle">
+                Balance across recent check-ins
+              </p>
+              <div style={{ width: "100%", height: "320px", minWidth: 0 }}>
+                <MoodRadarChart entries={rawEntries} />
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </section>

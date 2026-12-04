@@ -1,320 +1,382 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { History, Check, Info } from "lucide-react";
-import {
-  getUserConsents,
-  acceptConsent,
-  withdrawConsent,
-  getConsentHistory,
-} from "../services/consentService";
-import PageHeader from "../components/ui/PageHeader";
-import Modal from "../components/ui/Modal";
-import { useToast } from "../components/ui/Toast";
-import "./AccountPages.css";
-
-const formatDate = (value, withTime = false) =>
-  new Date(value).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    ...(withTime ? { hour: "numeric", minute: "2-digit" } : {}),
-  });
-
-const ConsentRow = ({ consent, processing, onAccept, onWithdraw }) => {
-  const busy = processing === consent.consentType;
-  return (
-    <li className="consent-row">
-      <div className="consent-row__body">
-        <div className="consent-row__title">
-          <h3>{consent.title}</h3>
-          {consent.isAccepted ? (
-            <span className="badge badge-success">
-              <Check size={12} aria-hidden="true" />
-              Accepted
-            </span>
-          ) : (
-            <span className="badge">Not accepted</span>
-          )}
-        </div>
-        <p className="consent-row__text">{consent.description}</p>
-        <p className="consent-row__meta">
-          {consent.isAccepted && consent.acceptedAt && <span>Accepted {formatDate(consent.acceptedAt)}</span>}
-          {!consent.isAccepted && consent.withdrawnAt && (
-            <span>Withdrawn {formatDate(consent.withdrawnAt)}</span>
-          )}
-          {consent.requiredFor?.length > 0 && <span>Needed for {consent.requiredFor.join(", ")}</span>}
-          {consent.consentType === "counselor_sharing" && (
-            <span>
-              Also controls mood sharing in your <Link to="/profile">profile</Link>
-            </span>
-          )}
-          <span>Version {consent.version}</span>
-        </p>
-      </div>
-      <div className="consent-row__action">
-        {!consent.isAccepted ? (
-          <button
-            type="button"
-            className={`btn btn-sm ${consent.required ? "btn-primary" : "btn-secondary"}`}
-            onClick={() => onAccept(consent)}
-            disabled={Boolean(processing)}
-          >
-            {busy ? "Saving…" : "Accept"}
-            <span className="visually-hidden"> {consent.title}</span>
-          </button>
-        ) : consent.required ? (
-          <span className="consent-row__locked">Required</span>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm btn-danger-text"
-            onClick={() => onWithdraw(consent)}
-            disabled={Boolean(processing)}
-          >
-            Withdraw
-            <span className="visually-hidden"> {consent.title}</span>
-          </button>
-        )}
-      </div>
-    </li>
-  );
-};
+import { useState, useEffect } from "react";
+import { motion } from "framer-motion";
+import { FiCheck, FiX, FiAlertCircle, FiClock } from "react-icons/fi";
+import { getUserConsents, acceptConsent, withdrawConsent, getConsentHistory } from "../services/consentService";
+import "../styles/mentovya.css";
 
 const ConsentManagementPage = () => {
   const [consents, setConsents] = useState([]);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
   const [processing, setProcessing] = useState(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const [pendingWithdraw, setPendingWithdraw] = useState(null);
-  const [toastNode, showToast] = useToast();
-
-  const fetchConsents = useCallback(
-    () =>
-      getUserConsents()
-        .then((data) => {
-          setConsents(Array.isArray(data) ? data : []);
-          setLoadError("");
-        })
-        .catch(() => setLoadError("Your permissions couldn't be loaded. Refresh the page to try again."))
-        .finally(() => setLoading(false)),
-    []
-  );
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [showHistory, setShowHistory] = useState(false);
 
   useEffect(() => {
     fetchConsents();
-  }, [fetchConsents]);
+  }, []);
 
-  const openHistory = async () => {
-    setHistoryOpen(true);
-    setHistoryLoading(true);
+  const fetchConsents = async () => {
+    try {
+      setLoading(true);
+      const data = await getUserConsents();
+      setConsents(data);
+    } catch (err) {
+      setError("Failed to load consents");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchHistory = async () => {
     try {
       const data = await getConsentHistory();
-      setHistory(Array.isArray(data) ? data : []);
-    } catch {
-      setHistory([]);
-      showToast("Your history couldn't be loaded.", "error");
-      setHistoryOpen(false);
-    } finally {
-      setHistoryLoading(false);
+      setHistory(data);
+      setShowHistory(true);
+    } catch (err) {
+      setError("Failed to load consent history");
     }
   };
 
-  const handleAccept = async (consent) => {
+  const handleAccept = async (consentType) => {
     if (processing) return;
-    setProcessing(consent.consentType);
+
+    setProcessing(consentType);
+    setError("");
+    setSuccess("");
+
     try {
-      await acceptConsent(consent.consentType);
+      await acceptConsent(consentType);
+      setSuccess("Consent accepted successfully");
       await fetchConsents();
-      showToast(`${consent.title} accepted`);
+      setTimeout(() => setSuccess(""), 3000);
     } catch (err) {
-      showToast(err.response?.data?.message || "That change couldn't be saved. Please try again.", "error");
+      setError(err.response?.data?.message || "Failed to accept consent");
     } finally {
       setProcessing(null);
     }
   };
 
-  const confirmWithdraw = async () => {
-    const consent = pendingWithdraw;
-    if (!consent?.consentId || processing) return;
+  const handleWithdraw = async (consent) => {
+    if (processing) return;
+
+    if (!consent.consentId) {
+      setError("Cannot withdraw: consent not found");
+      return;
+    }
+
+    if (consent.required) {
+      setError("Cannot withdraw required consent");
+      return;
+    }
+
+    if (!window.confirm(`Are you sure you want to withdraw consent for "${consent.title}"?\n\nThis may limit access to certain features.`)) {
+      return;
+    }
+
     setProcessing(consent.consentType);
+    setError("");
+    setSuccess("");
+
     try {
       await withdrawConsent(consent.consentId);
+      setSuccess("Consent withdrawn successfully");
       await fetchConsents();
-      setPendingWithdraw(null);
-      showToast(`${consent.title} withdrawn`);
+      setTimeout(() => setSuccess(""), 3000);
     } catch (err) {
-      setPendingWithdraw(null);
-      showToast(err.response?.data?.message || "That change couldn't be saved. Please try again.", "error");
+      setError(err.response?.data?.message || "Failed to withdraw consent");
     } finally {
       setProcessing(null);
     }
   };
 
-  const required = consents.filter((c) => c.required);
-  const optional = consents.filter((c) => !c.required);
-  const titleFor = (type) =>
-    consents.find((c) => c.consentType === type)?.title || type.replace(/_/g, " ");
-
-  const renderGroup = (id, title, description, items) =>
-    items.length > 0 && (
-      <section className="card" aria-labelledby={id}>
-        <div className="card-header">
-          <div>
-            <h2 className="card-title" id={id}>
-              {title}
-            </h2>
-            <p className="card-subtitle">{description}</p>
-          </div>
-        </div>
-        <ul className="consent-list">
-          {items.map((consent) => (
-            <ConsentRow
-              key={consent.consentType}
-              consent={consent}
-              processing={processing}
-              onAccept={handleAccept}
-              onWithdraw={setPendingWithdraw}
-            />
-          ))}
-        </ul>
-      </section>
+  if (loading) {
+    return (
+      <div className="page-container">
+        <div className="loading-spinner"></div>
+      </div>
     );
+  }
 
   return (
-    <div className="page account">
-      <PageHeader
-        eyebrow="Account"
-        title="Consent"
-        subtitle="Choose what Mentovya may do with your information. You can withdraw optional permissions at any time."
-        actions={
-          <button type="button" className="btn btn-secondary" onClick={openHistory}>
-            <History size={16} aria-hidden="true" />
-            View history
-          </button>
-        }
-      />
-
-      {loading ? (
-        <div className="card account__loading">
-          <span className="spinner" aria-hidden="true" />
-          Loading your permissions…
-        </div>
-      ) : loadError ? (
-        <div className="alert alert-danger" role="alert">
-          {loadError}
-        </div>
-      ) : (
-        <>
-          {required.some((c) => !c.isAccepted) && (
-            <div className="alert alert-info">
-              <Info size={16} aria-hidden="true" />
-              <span>Please review and accept the required items below.</span>
-            </div>
-          )}
-          {renderGroup(
-            "consent-required",
-            "Required",
-            "Mentovya's terms and privacy policy. Once accepted, these can't be withdrawn.",
-            required
-          )}
-          {renderGroup("consent-optional", "Optional", "Turn these on or off whenever you like.", optional)}
-        </>
-      )}
-
-      <Modal
-        open={Boolean(pendingWithdraw)}
-        onClose={() => !processing && setPendingWithdraw(null)}
-        dismissible={!processing}
-        size="sm"
-        title={`Withdraw ${pendingWithdraw?.title ?? ""}?`}
-        description={
-          pendingWithdraw?.requiredFor?.length
-            ? `You won't be able to use ${pendingWithdraw.requiredFor.join(", ")} until you accept it again.`
-            : "You can accept it again at any time."
-        }
-        footer={
-          <>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => setPendingWithdraw(null)}
-              disabled={Boolean(processing)}
-            >
-              Keep it
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
-              onClick={confirmWithdraw}
-              disabled={Boolean(processing)}
-            >
-              {processing ? "Withdrawing…" : "Withdraw"}
-            </button>
-          </>
-        }
-      />
-
-      <Modal
-        open={historyOpen}
-        onClose={() => setHistoryOpen(false)}
-        size="lg"
-        title="Consent history"
-        description="Every time you accepted or withdrew a permission."
-        footer={
-          <button type="button" className="btn btn-primary" onClick={() => setHistoryOpen(false)}>
-            Done
-          </button>
-        }
+    <div className="page-container" style={{ padding: "2rem" }}>
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
       >
-        {historyLoading ? (
-          <div className="account__loading account__loading--inline">
-            <span className="spinner" aria-hidden="true" />
-            Loading…
-          </div>
-        ) : history.length === 0 ? (
-          <p className="text-muted">No changes recorded yet.</p>
-        ) : (
-          <div className="table-container">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Permission</th>
-                  <th scope="col">Change</th>
-                  <th scope="col">Date</th>
-                  <th scope="col">Version</th>
-                </tr>
-              </thead>
-              <tbody>
-                {history.map((item) => (
-                  <tr key={item._id}>
-                    <td>{titleFor(item.consentType)}</td>
-                    <td>
-                      {item.isAccepted ? (
-                        <span className="badge badge-success">Accepted</span>
-                      ) : (
-                        <span className="badge">Withdrawn</span>
-                      )}
-                    </td>
-                    <td>
-                      {item.isAccepted && item.acceptedAt
-                        ? formatDate(item.acceptedAt, true)
-                        : item.withdrawnAt
-                          ? formatDate(item.withdrawnAt, true)
-                          : formatDate(item.createdAt, true)}
-                    </td>
-                    <td>{item.consentVersion}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {/* Header */}
+        <div style={{ marginBottom: "2rem" }}>
+          <h1 className="heading-xl" style={{ marginBottom: "0.5rem" }}>
+            Consent & Permissions
+          </h1>
+          <p className="body-md text-muted">
+            Manage your data processing permissions and consents
+          </p>
+        </div>
+
+        {/* Error/Success Messages */}
+        {error && (
+          <div
+            style={{
+              padding: "1rem",
+              background: "#FEE2E2",
+              borderLeft: "3px solid #EF4444",
+              borderRadius: "8px",
+              color: "#991B1B",
+              marginBottom: "1.5rem",
+            }}
+          >
+            {error}
           </div>
         )}
-      </Modal>
 
-      {toastNode}
+        {success && (
+          <div
+            style={{
+              padding: "1rem",
+              background: "#D1FAE5",
+              borderLeft: "3px solid #10B981",
+              borderRadius: "8px",
+              color: "#065F46",
+              marginBottom: "1.5rem",
+            }}
+          >
+            {success}
+          </div>
+        )}
+
+        {/* Info Banner */}
+        <div
+          className="glass-card"
+          style={{
+            padding: "1rem",
+            background: "rgba(169, 155, 234, 0.1)",
+            border: "1px solid rgba(169, 155, 234, 0.3)",
+            marginBottom: "2rem",
+          }}
+        >
+          <div style={{ display: "flex", gap: "1rem", alignItems: "flex-start" }}>
+            <FiAlertCircle size={20} style={{ color: "var(--lavender-dark)", flexShrink: 0, marginTop: "0.125rem" }} />
+            <div>
+              <p className="body-sm" style={{ margin: 0 }}>
+                <strong>Important:</strong> Required consents are necessary for basic platform functionality.
+                Optional consents enhance your experience but can be withdrawn at any time.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* History Button */}
+        <div style={{ marginBottom: "2rem", textAlign: "right" }}>
+          <button
+            onClick={fetchHistory}
+            className="btn btn-secondary"
+            style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}
+          >
+            <FiClock /> View Consent History
+          </button>
+        </div>
+
+        {/* Consents Grid */}
+        <div style={{ display: "grid", gap: "1.5rem" }}>
+          {consents.map((consent) => (
+            <motion.div
+              key={consent.consentType}
+              className="glass-card-lg"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "2rem" }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.5rem" }}>
+                    <h3 className="heading-sm">{consent.title}</h3>
+                    {consent.required && (
+                      <span
+                        style={{
+                          padding: "0.25rem 0.75rem",
+                          background: "var(--lavender-dark)",
+                          color: "white",
+                          borderRadius: "12px",
+                          fontSize: "0.75rem",
+                          fontWeight: "600",
+                        }}
+                      >
+                        REQUIRED
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="body-md" style={{ marginBottom: "0.75rem" }}>
+                    {consent.description}
+                  </p>
+
+                  {consent.requiredFor && (
+                    <p className="body-sm text-muted" style={{ fontStyle: "italic" }}>
+                      Required for: {consent.requiredFor.join(", ")}
+                    </p>
+                  )}
+
+                  <div style={{ marginTop: "1rem", display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
+                    <div>
+                      <span className="body-sm text-muted">Status:</span>
+                      <span
+                        className="body-sm"
+                        style={{
+                          marginLeft: "0.5rem",
+                          fontWeight: "600",
+                          color: consent.isAccepted ? "#10B981" : "#6B7280",
+                        }}
+                      >
+                        {consent.isAccepted ? "Accepted" : "Not Accepted"}
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="body-sm text-muted">Version:</span>
+                      <span className="body-sm" style={{ marginLeft: "0.5rem" }}>
+                        {consent.version}
+                      </span>
+                    </div>
+
+                    {consent.acceptedAt && (
+                      <div>
+                        <span className="body-sm text-muted">Accepted:</span>
+                        <span className="body-sm" style={{ marginLeft: "0.5rem" }}>
+                          {new Date(consent.acceptedAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                    )}
+
+                    {consent.withdrawnAt && (
+                      <div>
+                        <span className="body-sm text-muted">Withdrawn:</span>
+                        <span className="body-sm" style={{ marginLeft: "0.5rem", color: "#EF4444" }}>
+                          {new Date(consent.withdrawnAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+                  {!consent.isAccepted ? (
+                    <button
+                      onClick={() => handleAccept(consent.consentType)}
+                      disabled={processing === consent.consentType}
+                      className="btn btn-primary"
+                      style={{ display: "flex", alignItems: "center", gap: "0.5rem", minWidth: "140px", justifyContent: "center" }}
+                    >
+                      {processing === consent.consentType ? (
+                        "Processing..."
+                      ) : (
+                        <>
+                          <FiCheck /> Accept
+                        </>
+                      )}
+                    </button>
+                  ) : (
+                    !consent.required && (
+                      <button
+                        onClick={() => handleWithdraw(consent)}
+                        disabled={processing === consent.consentType}
+                        className="btn"
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.5rem",
+                          minWidth: "140px",
+                          justifyContent: "center",
+                          background: "#FEE2E2",
+                          color: "#991B1B",
+                        }}
+                      >
+                        {processing === consent.consentType ? (
+                          "Processing..."
+                        ) : (
+                          <>
+                            <FiX /> Withdraw
+                          </>
+                        )}
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+
+        {/* Consent History Modal */}
+        {showHistory && (
+          <div
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(0, 0, 0, 0.5)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              zIndex: 1000,
+              padding: "2rem",
+            }}
+            onClick={() => setShowHistory(false)}
+          >
+            <div
+              className="glass-card-lg"
+              style={{ maxWidth: "800px", width: "100%", maxHeight: "80vh", overflow: "auto" }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>
+                <h2 className="heading-md">Consent History</h2>
+                <button onClick={() => setShowHistory(false)} className="btn btn-secondary">
+                  Close
+                </button>
+              </div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                {history.map((item, index) => (
+                  <div
+                    key={index}
+                    style={{
+                      padding: "1rem",
+                      border: "1px solid #E5E7EB",
+                      borderRadius: "8px",
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem" }}>
+                      <strong className="body-md">{item.consentType.replace(/_/g, " ").toUpperCase()}</strong>
+                      <span
+                        className="body-sm"
+                        style={{
+                          color: item.isAccepted ? "#10B981" : "#EF4444",
+                          fontWeight: "600",
+                        }}
+                      >
+                        {item.isAccepted ? "Accepted" : "Withdrawn"}
+                      </span>
+                    </div>
+                    <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
+                      <span className="body-sm text-muted">
+                        Version: {item.consentVersion}
+                      </span>
+                      <span className="body-sm text-muted">
+                        {item.isAccepted && item.acceptedAt
+                          ? `Accepted: ${new Date(item.acceptedAt).toLocaleString()}`
+                          : item.withdrawnAt
+                            ? `Withdrawn: ${new Date(item.withdrawnAt).toLocaleString()}`
+                            : ""}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </motion.div>
     </div>
   );
 };

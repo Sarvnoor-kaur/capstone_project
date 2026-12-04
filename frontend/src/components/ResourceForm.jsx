@@ -1,34 +1,55 @@
 import { useState } from "react";
-import { AlertCircle } from "lucide-react";
 import axios from "../api/axiosClient";
 
-const EMPTY = { title: "", category: "", description: "", link: "", tags: "" };
-
-/** Form for counselors to publish a resource to the student library. */
-const ResourceForm = ({ onResourceSubmit, categories = [] }) => {
-  const [formData, setFormData] = useState(EMPTY);
+const ResourceForm = ({ onResourceSubmit }) => {
+  const [formData, setFormData] = useState({
+    title: "",
+    category: "",
+    description: "",
+    link: "",
+    tags: "",
+  });
   const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
 
-  const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value,
+    });
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError("");
+    setSuccess(false);
+
     try {
       const resourceData = {
         ...formData,
         tags: formData.tags
           .split(",")
           .map((tag) => tag.trim())
-          .filter(Boolean),
+          .filter((tag) => tag),
       };
+
       await axios.post("/resources", resourceData);
-      setFormData(EMPTY);
-      onResourceSubmit?.(resourceData);
+      setSuccess(true);
+      setFormData({
+        title: "",
+        category: "",
+        description: "",
+        link: "",
+        tags: "",
+      });
+
+      if (onResourceSubmit) {
+        onResourceSubmit();
+      }
     } catch (err) {
-      setError(err.response?.data?.message || "The resource couldn't be published. Please try again.");
+      setError(err.response?.data?.message || "Failed to create resource");
     } finally {
       setLoading(false);
     }
@@ -36,20 +57,21 @@ const ResourceForm = ({ onResourceSubmit, categories = [] }) => {
 
   return (
     <form onSubmit={handleSubmit} className="resource-form">
-      {error && (
-        <div className="alert alert-danger" role="alert">
-          <AlertCircle size={16} aria-hidden="true" />
-          <span>{error}</span>
+      {success && (
+        <div className="alert alert-success">
+          Resource created successfully!
         </div>
       )}
 
+      {error && <div className="alert alert-error">{error}</div>}
+
       <div className="form-group">
-        <label htmlFor="resource-title" className="form-label">
+        <label htmlFor="title" className="form-label">
           Title
         </label>
         <input
           type="text"
-          id="resource-title"
+          id="title"
           name="title"
           value={formData.title}
           onChange={handleChange}
@@ -59,81 +81,69 @@ const ResourceForm = ({ onResourceSubmit, categories = [] }) => {
       </div>
 
       <div className="form-group">
-        <label htmlFor="resource-category" className="form-label">
+        <label htmlFor="category" className="form-label">
           Category
         </label>
         <input
           type="text"
-          id="resource-category"
+          id="category"
           name="category"
           value={formData.category}
           onChange={handleChange}
-          placeholder="For example: Stress, Sleep, Anxiety"
+          placeholder="e.g., Stress, Sleep, Anxiety"
           className="form-input"
-          list="resource-categories"
           required
         />
-        {categories.length > 0 && (
-          <datalist id="resource-categories">
-            {categories.map((category) => (
-              <option key={category} value={category} />
-            ))}
-          </datalist>
-        )}
       </div>
 
       <div className="form-group">
-        <label htmlFor="resource-description" className="form-label">
+        <label htmlFor="description" className="form-label">
           Description
         </label>
         <textarea
-          id="resource-description"
+          id="description"
           name="description"
           value={formData.description}
           onChange={handleChange}
-          placeholder="One or two sentences on what students will find."
+          placeholder="Brief description of the resource"
           className="form-textarea"
-          rows={3}
           required
         />
       </div>
 
       <div className="form-group">
-        <label htmlFor="resource-link" className="form-label">
-          Link <span className="text-muted">(optional)</span>
+        <label htmlFor="link" className="form-label">
+          Link (optional)
         </label>
         <input
           type="url"
-          id="resource-link"
+          id="link"
           name="link"
           value={formData.link}
           onChange={handleChange}
-          placeholder="https://"
+          placeholder="https://example.com"
           className="form-input"
         />
       </div>
 
       <div className="form-group">
-        <label htmlFor="resource-tags" className="form-label">
-          Tags <span className="text-muted">(optional)</span>
+        <label htmlFor="tags" className="form-label">
+          Tags (comma separated)
         </label>
         <input
           type="text"
-          id="resource-tags"
+          id="tags"
           name="tags"
           value={formData.tags}
           onChange={handleChange}
           placeholder="stress, exams, relaxation"
           className="form-input"
         />
-        <p className="form-hint">Separate tags with commas.</p>
       </div>
 
-      <div className="resource-form__actions">
-        <button type="submit" className="btn btn-primary" disabled={loading}>
-          {loading ? "Publishing…" : "Publish resource"}
-        </button>
-      </div>
+      <button type="submit" className="btn btn-primary" disabled={loading}>
+        {loading ? "Creating..." : "Create Resource"}
+      </button>
     </form>
   );
 };
