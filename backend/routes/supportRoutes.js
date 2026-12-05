@@ -159,6 +159,7 @@ router.put("/:id", protect, requireRole(["counselor"]), async (req, res) => {
 /**
  * A counselor accepts a call request: a Google Meet is scheduled for the
  * booked slot, and the link is saved so both the student and counselors see it.
+ * An optional `counselorNote` in the body is saved with it.
  */
 router.post(
   "/:id/accept",
@@ -213,6 +214,7 @@ router.post(
           "Counseling call booked through Mentovya. Join with the Google Meet link at the scheduled time.",
       });
 
+      const { counselorNote } = req.body || {};
       const accepted = await withPeople(
         SupportRequest.findOneAndUpdate(
           { _id: supportRequest._id, meetLink: { $exists: false } },
@@ -223,6 +225,7 @@ router.post(
               acceptedBy: req.user._id,
               acceptedAt: new Date(),
               status: "in_progress",
+              ...(typeof counselorNote === "string" ? { counselorNote } : {}),
             },
           },
           { new: true }

@@ -1,18 +1,16 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { Eye, EyeOff, AlertCircle } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
-import { motion } from "framer-motion";
 import axios from "../api/axiosClient";
-import {
-  FiEye,
-  FiEyeOff,
-  FiHeart,
-  FiShield,
-  FiCheckCircle,
-  FiArrowRight,
-} from "react-icons/fi";
-import "../styles/mentovya.css";
-import "./AuthPages.css";
+import AuthLayout from "../components/auth/AuthLayout";
+
+const STRENGTH_LEVELS = [
+  { max: 25, label: "Weak", color: "var(--color-danger)" },
+  { max: 50, label: "Fair", color: "var(--color-warning)" },
+  { max: 75, label: "Good", color: "var(--color-info)" },
+  { max: 100, label: "Strong", color: "var(--color-success)" },
+];
 
 const RegisterPage = () => {
   const [formData, setFormData] = useState({
@@ -95,345 +93,169 @@ const RegisterPage = () => {
       login(response.data.token, response.data);
       navigate("/dashboard");
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-        "Failed to create account. Please try again."
-      );
+      setError(err.response?.data?.message || "Failed to create account. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  const getPasswordStrengthLabel = () => {
-    if (passwordStrength === 0) return "";
-    if (passwordStrength <= 25) return "Weak";
-    if (passwordStrength <= 50) return "Fair";
-    if (passwordStrength <= 75) return "Good";
-    return "Strong";
-  };
-
-  const getPasswordStrengthColor = () => {
-    if (passwordStrength <= 25) return "#ef4444";
-    if (passwordStrength <= 50) return "#f59e0b";
-    if (passwordStrength <= 75) return "#3b82f6";
-    return "#10b981";
-  };
-
-  const fadeIn = {
-    initial: { opacity: 0, y: 20 },
-    animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.5 },
-  };
+  const strength =
+    passwordStrength > 0
+      ? STRENGTH_LEVELS.find((level) => passwordStrength <= level.max)
+      : null;
 
   return (
-    <div className="auth-page-container">
-      {/* Left Hero Section */}
-      <motion.div
-        className="auth-hero"
-        initial={{ opacity: 0, x: -30 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.6 }}
-      >
-        <div className="auth-hero-content">
-          {/* Logo */}
-          <div className="auth-logo">
-            <FiHeart className="logo-icon" />
-            <div>
-              <h1 className="logo-text">MENTOVYA</h1>
-              <p className="logo-tagline">A little space for a better you.</p>
-            </div>
-          </div>
-
-          {/* Main Headline */}
-          <div className="hero-text">
-            <h2 className="hero-headline">
-              Your mind deserves
-              <br />a space to breathe.
-            </h2>
-            <p className="hero-description">
-              Find clarity, express your feelings and take small steps towards a
-              healthier, more balanced student life.
-            </p>
-          </div>
-
-          {/* Floating Feature Cards */}
-          <div className="floating-cards">
-            <motion.div
-              className="floating-card"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.3 }}
-            >
-              <FiShield className="card-icon" />
-              <div>
-                <h4>Your safe space</h4>
-                <p>Talk freely, without judgment.</p>
-              </div>
-            </motion.div>
-
-            <motion.div
-              className="floating-card"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.4 }}
-            >
-              <FiCheckCircle className="card-icon" />
-              <div>
-                <h4>Understand yourself</h4>
-                <p>Reflect on your everyday feelings.</p>
-              </div>
-            </motion.div>
-
-            <motion.div
-              className="floating-card"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.5 }}
-            >
-              <FiHeart className="card-icon" />
-              <div>
-                <h4>Small steps matter</h4>
-                <p>Build healthier daily habits.</p>
-              </div>
-            </motion.div>
-          </div>
-
-          {/* Trust Message */}
-          <div className="trust-message">
-            <FiShield size={14} />
-            <span>Your data is encrypted and secure</span>
-          </div>
+    <AuthLayout
+      title="Create your account"
+      subtitle="It only takes a minute. Optional details help personalise your experience."
+      footer={
+        <p>
+          Already have an account? <Link to="/login">Sign in</Link>
+        </p>
+      }
+    >
+      {error && (
+        <div className="form-error" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
+          <span>{error}</span>
         </div>
-      </motion.div>
+      )}
 
-      {/* Right Form Section */}
-      <motion.div
-        className="auth-form-section"
-        initial={{ opacity: 0, x: 30 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.6 }}
-      >
-        <div className="auth-form-container">
-          <motion.div {...fadeIn}>
-            <h2 className="form-heading">Create your safe space</h2>
-            <p className="form-subtitle">
-              Start your journey towards better everyday wellbeing.
-            </p>
-          </motion.div>
+      <form onSubmit={handleSubmit} className="auth-form" noValidate>
+        <div className="form-group">
+          <label htmlFor="name" className="form-label">
+            Full name
+          </label>
+          <input
+            type="text"
+            id="name"
+            name="name"
+            value={formData.name}
+            onChange={handleChange}
+            className="form-input"
+            placeholder="Your name"
+            required
+            autoComplete="name"
+          />
+        </div>
 
-          {error && (
-            <motion.div
-              className="form-error"
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
+        <div className="form-group">
+          <label htmlFor="email" className="form-label">
+            Email address
+          </label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            value={formData.email}
+            onChange={handleChange}
+            className="form-input"
+            placeholder="you@university.edu"
+            required
+            autoComplete="email"
+          />
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="password" className="form-label">
+            Password
+          </label>
+          <div className="input-wrapper">
+            <input
+              type={showPassword ? "text" : "password"}
+              id="password"
+              name="password"
+              value={formData.password}
+              onChange={handleChange}
+              className="form-input"
+              placeholder="At least 6 characters"
+              required
+              autoComplete="new-password"
+            />
+            <button
+              type="button"
+              className="password-toggle"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
             >
-              {error}
-            </motion.div>
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+          {strength && (
+            <div className="password-strength" aria-live="polite">
+              <div className="strength-bar">
+                <div
+                  className="strength-fill"
+                  style={{ width: `${passwordStrength}%`, backgroundColor: strength.color }}
+                />
+              </div>
+              <span className="strength-label" style={{ color: strength.color }}>
+                {strength.label}
+              </span>
+            </div>
           )}
+        </div>
 
-          <form onSubmit={handleSubmit} className="auth-form">
-            <motion.div
-              className="form-group"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
-            >
-              <label htmlFor="name" className="form-label">
-                Full Name
-              </label>
-              <input
-                type="text"
-                id="name"
-                name="name"
-                value={formData.name}
-                onChange={handleChange}
-                className="form-input"
-                placeholder="John Doe"
-                required
-                autoComplete="name"
-              />
-            </motion.div>
+        <div className="form-group">
+          <label htmlFor="institution" className="form-label">
+            Institution <span className="label-optional">(optional)</span>
+          </label>
+          <input
+            type="text"
+            id="institution"
+            name="institution"
+            value={formData.institution}
+            onChange={handleChange}
+            className="form-input"
+            placeholder="Your university or college"
+            autoComplete="organization"
+          />
+        </div>
 
-            <motion.div
-              className="form-group"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.15 }}
-            >
-              <label htmlFor="email" className="form-label">
-                Email address
-              </label>
-              <input
-                type="email"
-                id="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                className="form-input"
-                placeholder="you@example.com"
-                required
-                autoComplete="email"
-              />
-            </motion.div>
+        <div className="form-row">
+          <div className="form-group">
+            <label htmlFor="program" className="form-label">
+              Program <span className="label-optional">(optional)</span>
+            </label>
+            <input
+              type="text"
+              id="program"
+              name="program"
+              value={formData.program}
+              onChange={handleChange}
+              className="form-input"
+              placeholder="e.g. Computer Science"
+            />
+          </div>
 
-            <motion.div
-              className="form-group"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-            >
-              <label htmlFor="password" className="form-label">
-                Password
-              </label>
-              <div className="input-wrapper">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  id="password"
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  className="form-input"
-                  placeholder="Create a strong password"
-                  required
-                  autoComplete="new-password"
-                />
-                <button
-                  type="button"
-                  className="password-toggle"
-                  onClick={() => setShowPassword(!showPassword)}
-                  tabIndex={-1}
-                >
-                  {showPassword ? <FiEyeOff /> : <FiEye />}
-                </button>
-              </div>
-              {formData.password && (
-                <div className="password-strength">
-                  <div className="strength-bar">
-                    <div
-                      className="strength-fill"
-                      style={{
-                        width: `${passwordStrength}%`,
-                        backgroundColor: getPasswordStrengthColor(),
-                      }}
-                    />
-                  </div>
-                  <span className="strength-label" style={{ color: getPasswordStrengthColor() }}>
-                    {getPasswordStrengthLabel()}
-                  </span>
-                </div>
-              )}
-            </motion.div>
-
-            {/* Optional Fields */}
-            <motion.div
-              className="form-group"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.25 }}
-            >
-              <label htmlFor="institution" className="form-label">
-                Institution <span className="label-optional">(Optional)</span>
-              </label>
-              <input
-                type="text"
-                id="institution"
-                name="institution"
-                value={formData.institution}
-                onChange={handleChange}
-                className="form-input"
-                placeholder="Your university or college"
-                autoComplete="organization"
-              />
-            </motion.div>
-
-            <div className="form-row">
-              <motion.div
-                className="form-group"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 }}
-              >
-                <label htmlFor="program" className="form-label">
-                  Program <span className="label-optional">(Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  id="program"
-                  name="program"
-                  value={formData.program}
-                  onChange={handleChange}
-                  className="form-input"
-                  placeholder="e.g., Computer Science"
-                />
-              </motion.div>
-
-              <motion.div
-                className="form-group"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.35 }}
-              >
-                <label htmlFor="year" className="form-label">
-                  Year <span className="label-optional">(Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  id="year"
-                  name="year"
-                  value={formData.year}
-                  onChange={handleChange}
-                  className="form-input"
-                  placeholder="e.g., 2nd Year"
-                />
-              </motion.div>
-            </div>
-
-            <motion.button
-              type="submit"
-              className="btn btn-primary btn-large w-full"
-              disabled={loading}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4 }}
-              whileHover={{ scale: 1.01 }}
-              whileTap={{ scale: 0.99 }}
-            >
-              {loading ? (
-                <span className="btn-loading">
-                  <span className="spinner"></span>
-                  Creating account...
-                </span>
-              ) : (
-                <span className="btn-content">
-                  Create Account
-                  <FiArrowRight />
-                </span>
-              )}
-            </motion.button>
-          </form>
-
-          <motion.div
-            className="form-footer"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.5 }}
-          >
-            <p>
-              Already have an account?{" "}
-              <Link to="/login" className="link-primary">
-                Sign In
-              </Link>
-            </p>
-          </motion.div>
-
-          <div className="form-footer-links">
-            <a href="#" className="footer-link">Privacy Policy</a>
-            <span className="footer-divider">•</span>
-            <a href="#" className="footer-link">Terms of Service</a>
+          <div className="form-group">
+            <label htmlFor="year" className="form-label">
+              Year <span className="label-optional">(optional)</span>
+            </label>
+            <input
+              type="text"
+              id="year"
+              name="year"
+              value={formData.year}
+              onChange={handleChange}
+              className="form-input"
+              placeholder="e.g. 2nd year"
+            />
           </div>
         </div>
-      </motion.div>
-    </div>
+
+        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={loading}>
+          {loading ? (
+            <>
+              <span className="spinner" aria-hidden="true" />
+              Creating account…
+            </>
+          ) : (
+            "Create account"
+          )}
+        </button>
+      </form>
+    </AuthLayout>
   );
 };
 

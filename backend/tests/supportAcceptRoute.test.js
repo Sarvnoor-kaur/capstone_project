@@ -61,10 +61,10 @@ const callRequest = (overrides = {}) => ({
   ...overrides,
 });
 
-const run = async (doc) => {
+const run = async (doc, body = {}) => {
   SupportRequest.findById = () => query(doc);
   const res = fakeRes();
-  await acceptHandler()({ params: { id }, user: counselor }, res);
+  await acceptHandler()({ params: { id }, user: counselor, body }, res);
   return res;
 };
 
@@ -92,6 +92,22 @@ test("accepting a call creates a Meet link and saves it on the request", async (
   assert.deepEqual(update.filter, { _id: id, meetLink: { $exists: false } });
   assert.equal(update.change.$set.calendarEventId, "evt-1");
   assert.equal(update.change.$set.acceptedBy, "counselor-1");
+  assert.equal("counselorNote" in update.change.$set, false);
+});
+
+test("a reply sent with the acceptance is saved too", async () => {
+  let update;
+  googleMeetClient.createMeeting = async () => ({ meetLink: "https://meet.google.com/abc-defg-hij", eventId: "evt-1" });
+  SupportRequest.findOneAndUpdate = (filter, change) => {
+    update = change;
+    return query({ ...callRequest(), ...change.$set });
+  };
+
+  const res = await run(callRequest(), { counselorNote: "Talk soon." });
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(update.$set.counselorNote, "Talk soon.");
+  assert.equal(res.body.counselorNote, "Talk soon.");
 });
 
 test("an already accepted request is returned without creating another meeting", async () => {

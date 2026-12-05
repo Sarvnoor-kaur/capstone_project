@@ -1,86 +1,81 @@
-import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
+import {
+  BarChart,
+  Bar,
+  Cell,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  LabelList,
+} from "recharts";
+import { CHART, MOOD_SCALE, axisProps } from "../theme/chartTheme";
+import ChartTooltip from "./charts/ChartTooltip";
 
-const MoodDistributionChart = ({ entries }) => {
+/**
+ * How often each mood level was recorded. Horizontal bars in mood order,
+ * each labelled with its count and share so colour never carries meaning alone.
+ */
+const MoodDistributionChart = ({ entries, height = 260 }) => {
   if (!entries || entries.length === 0) {
     return null;
   }
 
-  const moodCounts = {
-    1: { count: 0, label: "😢 Very Sad", color: "#FF6B9D" },
-    2: { count: 0, label: "😔 Sad", color: "#FFA502" },
-    3: { count: 0, label: "😐 Okay", color: "#4FACFE" },
-    4: { count: 0, label: "😊 Good", color: "#43E97B" },
-    5: { count: 0, label: "😄 Great", color: "#A99BEA" },
-  };
-
+  const counts = MOOD_SCALE.map((m) => ({ ...m, count: 0 }));
   entries.forEach((entry) => {
-    if (moodCounts[entry.mood]) {
-      moodCounts[entry.mood].count++;
-    }
+    const value = Math.round(Number(entry.mood));
+    if (value >= 1 && value <= 5) counts[value - 1].count += 1;
   });
 
-  const data = Object.entries(moodCounts)
-    .filter(([_, value]) => value.count > 0)
-    .map(([mood, value]) => ({
-      name: value.label,
-      value: value.count,
-      percentage: ((value.count / entries.length) * 100).toFixed(1),
-      color: value.color,
-    }));
-
-  const CustomTooltip = ({ active, payload }) => {
-    if (active && payload && payload[0]) {
-      return (
-        <div className="chart-tooltip">
-          <p className="tooltip-label">{payload[0].name}</p>
-          <p className="tooltip-value">
-            <strong>{payload[0].value}</strong> entries ({payload[0].payload.percentage}%)
-          </p>
-        </div>
-      );
-    }
-    return null;
-  };
-
-  const CustomLegend = ({ payload }) => {
-    return (
-      <div className="pie-legend">
-        {payload.map((entry, index) => (
-          <div key={index} className="legend-item">
-            <div
-              className="legend-color"
-              style={{ backgroundColor: entry.color }}
-            ></div>
-            <span className="legend-text">
-              {entry.value} <strong>({entry.payload.percentage}%)</strong>
-            </span>
-          </div>
-        ))}
-      </div>
-    );
-  };
+  const total = counts.reduce((sum, m) => sum + m.count, 0) || 1;
+  const data = [...counts].reverse().map((m) => ({
+    name: m.label,
+    count: m.count,
+    color: m.color,
+    share: Math.round((m.count / total) * 100),
+  }));
 
   return (
     <div className="mood-distribution-chart">
-      <ResponsiveContainer width="100%" height={350}>
-        <PieChart>
-          <Pie
-            data={data}
-            cx="50%"
-            cy="50%"
-            labelLine={false}
-            label={({ percentage }) => `${percentage}%`}
-            outerRadius={120}
-            fill="#8884d8"
-            dataKey="value"
-          >
-            {data.map((entry, index) => (
-              <Cell key={`cell-${index}`} fill={entry.color} />
+      <ResponsiveContainer width="100%" height={height}>
+        <BarChart
+          data={data}
+          layout="vertical"
+          margin={{ top: 4, right: 72, bottom: 4, left: 8 }}
+          barCategoryGap={8}
+        >
+          <XAxis type="number" hide allowDecimals={false} />
+          <YAxis
+            type="category"
+            dataKey="name"
+            width={88}
+            {...axisProps}
+            axisLine={false}
+          />
+          <Tooltip
+            cursor={{ fill: CHART.grid, opacity: 0.4 }}
+            content={
+              <ChartTooltip
+                render={(p) => (
+                  <>
+                    <strong>{p.count}</strong> check-in{p.count === 1 ? "" : "s"} ({p.share}%)
+                  </>
+                )}
+                titleKey="name"
+              />
+            }
+          />
+          <Bar dataKey="count" radius={[0, 4, 4, 0]} maxBarSize={22} isAnimationActive={false}>
+            {data.map((d) => (
+              <Cell key={d.name} fill={d.color} />
             ))}
-          </Pie>
-          <Tooltip content={<CustomTooltip />} />
-          <Legend content={<CustomLegend />} />
-        </PieChart>
+            <LabelList
+              dataKey="count"
+              position="right"
+              formatter={(v) => (v ? v : "")}
+              style={{ fill: CHART.text, fontSize: 12, fontWeight: 600, fontFamily: CHART.fontFamily }}
+            />
+          </Bar>
+        </BarChart>
       </ResponsiveContainer>
     </div>
   );

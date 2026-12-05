@@ -1,5 +1,6 @@
-import { FiVideo } from "react-icons/fi";
+import { Video, ExternalLink } from "lucide-react";
 import { formatAppointmentSlot } from "../utils/formatAppointmentSlot";
+import "./MeetLinkPanel.css";
 
 /**
  * Google Meet details for an accepted call request, shown to both the student
@@ -12,65 +13,33 @@ const MeetLinkPanel = ({ request, viewer = "student" }) => {
   }
 
   const counselorName = request.acceptedBy?.name;
-  const who =
-    viewer === "student"
-      ? counselorName
-        ? ` with ${counselorName}`
-        : ""
-      : counselorName
-      ? ` · accepted by ${counselorName}`
-      : "";
+  const details = [
+    request.appointmentSlot &&
+      formatAppointmentSlot(request.appointmentSlot, request.appointmentTimezoneOffset),
+    "30 minutes",
+    counselorName && (viewer === "student" ? `with ${counselorName}` : `accepted by ${counselorName}`),
+  ].filter(Boolean);
 
   return (
-    <div
-      className="support-request-response"
-      style={{ marginTop: "1rem", borderLeftColor: "var(--info)" }}
-    >
-      <strong>
-        <FiVideo style={{ marginRight: "0.375rem", verticalAlign: "-2px" }} />
-        {viewer === "student"
-          ? "Your Google Meet call is confirmed"
-          : "Google Meet call scheduled"}
-      </strong>
-      <p style={{ margin: 0, color: "var(--text-secondary)" }}>
-        {request.appointmentSlot &&
-          `${formatAppointmentSlot(
-            request.appointmentSlot,
-            request.appointmentTimezoneOffset
-          )} · 30 minutes`}
-        {who}
-      </p>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: "0.75rem",
-          marginTop: "0.75rem",
-        }}
-      >
-        <a
-          href={request.meetLink}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn"
-          style={{
-            fontSize: "0.875rem",
-            background: "var(--primary-600)",
-            color: "#fff",
-          }}
-        >
-          <FiVideo /> Join Google Meet
-        </a>
-        <span
-          style={{
-            fontSize: "0.8125rem",
-            color: "var(--text-tertiary)",
-            wordBreak: "break-all",
-          }}
-        >
-          {request.meetLink.replace(/^https:\/\//, "")}
+    <div className="meet-panel">
+      <div className="meet-panel__head">
+        <span className="meet-panel__icon" aria-hidden="true">
+          <Video size={16} />
         </span>
+        <div>
+          <p className="meet-panel__title">
+            {viewer === "student" ? "Your Google Meet call is confirmed" : "Google Meet call scheduled"}
+          </p>
+          <p className="meet-panel__details">{details.join(" · ")}</p>
+        </div>
+      </div>
+      <div className="meet-panel__actions">
+        <a href={request.meetLink} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
+          Join Google Meet
+          <ExternalLink size={14} aria-hidden="true" />
+          <span className="visually-hidden">(opens in a new tab)</span>
+        </a>
+        <span className="meet-panel__url">{request.meetLink.replace(/^https:\/\//, "")}</span>
       </div>
     </div>
   );

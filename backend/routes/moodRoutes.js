@@ -5,6 +5,8 @@ import { isMoodSharingEnabled } from "../services/moodSharingService.js";
 import { protect, requireRole } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
+const DAILY_MOOD_DUPLICATE_MESSAGE =
+  "You have already logged a mood today. You can log again tomorrow.";
 
 router.get("/stats", protect, requireRole(["student"]), async (req, res) => {
   try {
@@ -67,12 +69,29 @@ router.get("/stats", protect, requireRole(["student"]), async (req, res) => {
 
 router.post("/", protect, requireRole(["student"]), async (req, res) => {
   try {
-    const { mood, note, date, shareWithCounselor = false } = req.body;
+    const { mood, note, shareWithCounselor = false } = req.body;
     if (typeof shareWithCounselor !== "boolean") {
       return res.status(400).json({
         message: "shareWithCounselor must be a boolean",
       });
     }
+
+    const now = new Date();
+    const dayStart = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+    );
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+    const dayKey = dayStart.toISOString().slice(0, 10);
+    const existingEntry = await MoodEntry.exists({
+      user: req.user._id,
+      date: { $gte: dayStart, $lt: dayEnd },
+    });
+    if (existingEntry) {
+      return res.status(409).json({
+        message: DAILY_MOOD_DUPLICATE_MESSAGE,
+      });
+    }
+
     if (shareWithCounselor) {
       const profile = await StudentProfile.findOne({
         userId: req.user._id,
@@ -88,10 +107,17 @@ router.post("/", protect, requireRole(["student"]), async (req, res) => {
       mood,
       note,
       shareWithCounselor,
-      date: date || Date.now()
+      date: now,
+      dayKey,
     });
     res.status(201).json(entry);
   } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({
+        message: DAILY_MOOD_DUPLICATE_MESSAGE,
+      });
+    }
+    console.error("Could not save mood entry:", err);
     res.status(400).json({ message: "Could not save mood entry" });
   }
 });

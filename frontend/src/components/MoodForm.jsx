@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import axios from "../api/axiosClient";
 import { Link } from "react-router-dom";
-import { FiCheckCircle, FiSave } from "react-icons/fi";
+import { CheckCircle2, AlertCircle } from "lucide-react";
+import axios from "../api/axiosClient";
+import { MOOD_SCALE } from "../theme/chartTheme";
+import { MOOD_ICONS } from "../theme/moodIcons";
 import "./MoodForm.css";
 
 const MoodForm = ({ onMoodSubmit }) => {
@@ -9,6 +11,7 @@ const MoodForm = ({ onMoodSubmit }) => {
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [error, setError] = useState("");
   const [shareWithCounselor, setShareWithCounselor] = useState(false);
   const [counselorSharingEnabled, setCounselorSharingEnabled] = useState(false);
   const [sharingPreferenceLoading, setSharingPreferenceLoading] = useState(true);
@@ -20,9 +23,7 @@ const MoodForm = ({ onMoodSubmit }) => {
       .get("/students/profile")
       .then((response) => {
         if (active) {
-          setCounselorSharingEnabled(
-            response.data.profile?.shareMoodWithCounselor === true
-          );
+          setCounselorSharingEnabled(response.data.profile?.shareMoodWithCounselor === true);
         }
       })
       .catch((err) => {
@@ -41,60 +42,17 @@ const MoodForm = ({ onMoodSubmit }) => {
     };
   }, []);
 
-  const moodOptions = [
-    {
-      value: 1,
-      emoji: "😢",
-      label: "Very Sad",
-      color: "#FF6B9D",
-      bgColor: "#FFE5F0",
-      description: "Feeling really down"
-    },
-    {
-      value: 2,
-      emoji: "😔",
-      label: "Sad",
-      color: "#FFA502",
-      bgColor: "#FFF4E5",
-      description: "Not feeling great"
-    },
-    {
-      value: 3,
-      emoji: "😐",
-      label: "Okay",
-      color: "#4FACFE",
-      bgColor: "#E3F2FD",
-      description: "Just neutral"
-    },
-    {
-      value: 4,
-      emoji: "😊",
-      label: "Good",
-      color: "#43E97B",
-      bgColor: "#E8F5E9",
-      description: "Feeling positive"
-    },
-    {
-      value: 5,
-      emoji: "😄",
-      label: "Great",
-      color: "#A99BEA",
-      bgColor: "#F3F0FF",
-      description: "Feeling amazing!"
-    },
-  ];
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setSuccess(false);
+    setError("");
 
     try {
       await axios.post("/mood", {
         mood: Number(mood),
         note,
-        shareWithCounselor:
-          counselorSharingEnabled && shareWithCounselor,
+        shareWithCounselor: counselorSharingEnabled && shareWithCounselor,
       });
       setNote("");
       setShareWithCounselor(false);
@@ -103,108 +61,103 @@ const MoodForm = ({ onMoodSubmit }) => {
       if (onMoodSubmit) onMoodSubmit();
     } catch (err) {
       console.error("Failed to save mood entry", err);
+      setError(
+        err.response?.status === 409
+          ? "You have already logged a mood today. You can log again tomorrow."
+          : "Your entry could not be saved. Please try again."
+      );
+      if (err.response?.status === 409 && onMoodSubmit) onMoodSubmit();
     } finally {
       setLoading(false);
     }
   };
 
-  const selectedMood = moodOptions.find(m => m.value === Number(mood));
-
   return (
-    <form onSubmit={handleSubmit} className="modern-mood-form">
+    <form onSubmit={handleSubmit} className="mood-form">
       {success && (
-        <div className="success-alert">
-          <FiCheckCircle />
-          <span>Mood entry saved successfully! 🎉</span>
+        <div className="alert alert-success" role="status">
+          <CheckCircle2 size={16} aria-hidden="true" />
+          <span>Entry saved.</span>
+        </div>
+      )}
+      {error && (
+        <div className="alert alert-danger" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
 
-      <div className="mood-selector-container">
-        <label className="mood-question">How are you feeling today?</label>
-        <p className="mood-helper">Select the emoji that best describes your mood</p>
-
-        <div className="mood-options-grid">
-          {moodOptions.map((option) => (
-            <label
-              key={option.value}
-              className={`mood-option-card ${Number(mood) === option.value ? 'selected' : ''}`}
-              style={{
-                '--mood-color': option.color,
-                '--mood-bg': option.bgColor,
-              }}
-            >
-              <input
-                type="radio"
-                name="mood"
-                value={option.value}
-                checked={Number(mood) === option.value}
-                onChange={() => setMood(option.value)}
-              />
-              <div className="mood-emoji-large">{option.emoji}</div>
-              <div className="mood-label-text">{option.label}</div>
-              <div className="mood-description">{option.description}</div>
-            </label>
-          ))}
+      <fieldset className="mood-form__fieldset">
+        <legend className="form-label">How are you feeling?</legend>
+        <div className="mood-picker">
+          {MOOD_SCALE.map((option) => {
+            const Icon = MOOD_ICONS[option.value];
+            return (
+              <label
+                key={option.value}
+                className="mood-choice"
+                style={{ "--mood-color": option.color }}
+              >
+                <input
+                  type="radio"
+                  name="mood"
+                  value={option.value}
+                  checked={Number(mood) === option.value}
+                  onChange={() => setMood(option.value)}
+                />
+                <Icon className="mood-choice__icon" size={26} strokeWidth={1.75} aria-hidden="true" />
+                <span className="mood-choice__label">{option.label}</span>
+              </label>
+            );
+          })}
         </div>
+      </fieldset>
 
-        {selectedMood && (
-          <div className="selected-mood-preview" style={{ backgroundColor: selectedMood.bgColor }}>
-            <span className="preview-emoji">{selectedMood.emoji}</span>
-            <div className="preview-text">
-              <strong>You're feeling {selectedMood.label.toLowerCase()}</strong>
-              <span>{selectedMood.description}</span>
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="notes-container">
-        <label htmlFor="note" className="notes-label">
-          💭 What's on your mind? <span className="optional-tag">(optional)</span>
+      <div className="form-group">
+        <label htmlFor="note" className="form-label">
+          Note <span className="mood-form__optional">(optional)</span>
         </label>
         <textarea
           id="note"
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Share your thoughts, feelings, or what made you feel this way today... Writing helps! ✨"
-          rows="5"
-          className="notes-textarea"
+          placeholder="What happened today, or what is on your mind?"
+          rows="4"
+          className="form-textarea"
+          aria-describedby="note-count"
         />
-        <div className="character-count">{note.length} characters</div>
+        <p className="form-hint mood-form__count" id="note-count">
+          {note.length} {note.length === 1 ? "character" : "characters"}
+        </p>
       </div>
 
-      <div className="mood-sharing-choice">
-        {sharingPreferenceLoading ? (
-          <p className="body-sm text-muted">Loading your sharing preference...</p>
-        ) : sharingPreferenceError ? (
-          <p className="body-sm text-muted" role="status">{sharingPreferenceError}</p>
-        ) : counselorSharingEnabled ? (
-          <label>
-            <input
-              type="checkbox"
-              checked={shareWithCounselor}
-              onChange={(event) => setShareWithCounselor(event.target.checked)}
-            />
-            Share this mood entry with my counselor
-          </label>
-        ) : (
-          <p className="body-sm text-muted">
-            This entry will stay private.{" "}
-            <Link to="/profile">Enable counselor sharing in your profile</Link>{" "}
-            to share selected entries.
-          </p>
-        )}
+      <div className="mood-form__footer">
+        <div className="mood-form__sharing">
+          {sharingPreferenceLoading ? (
+            <p>Loading your sharing preference…</p>
+          ) : sharingPreferenceError ? (
+            <p role="status">{sharingPreferenceError}</p>
+          ) : counselorSharingEnabled ? (
+            <label className="mood-form__share-toggle">
+              <input
+                type="checkbox"
+                checked={shareWithCounselor}
+                onChange={(event) => setShareWithCounselor(event.target.checked)}
+              />
+              Share this mood entry with my counselor
+            </label>
+          ) : (
+            <p>
+              This entry will stay private.{" "}
+              <Link to="/profile">Enable counselor sharing in your profile</Link> to share
+              selected entries.
+            </p>
+          )}
+        </div>
+        <button type="submit" className="btn btn-primary" disabled={loading}>
+          {loading ? "Saving…" : "Save entry"}
+        </button>
       </div>
-
-      <button
-        type="submit"
-        className="save-mood-button"
-        disabled={loading}
-      >
-        <FiSave />
-        <span>{loading ? "Saving your mood..." : "Save Mood Entry"}</span>
-        {!loading && <span className="button-emoji">💾</span>}
-      </button>
     </form>
   );
 };

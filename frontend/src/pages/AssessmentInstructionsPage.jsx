@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { motion } from "framer-motion";
-import { FiArrowLeft, FiArrowRight, FiShield, FiClock, FiClipboard } from "react-icons/fi";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Clock, ListChecks, ShieldCheck } from "lucide-react";
 import { getAssessmentById } from "../services/assessmentService";
-import "../styles/mentovya.css";
+import PageHeader from "../components/ui/PageHeader";
+import "./Assessments.css";
 
 const AssessmentInstructionsPage = () => {
   const { assessmentId } = useParams();
@@ -13,138 +13,104 @@ const AssessmentInstructionsPage = () => {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetchAssessment();
+    let active = true;
+    getAssessmentById(assessmentId)
+      .then((data) => active && setAssessment(data))
+      .catch(() => active && setError("This assessment could not be loaded."))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
   }, [assessmentId]);
 
-  const fetchAssessment = async () => {
-    try {
-      setLoading(true);
-      const data = await getAssessmentById(assessmentId);
-      setAssessment(data);
-    } catch (err) {
-      setError("Failed to load assessment");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleStart = () => {
-    navigate(`/assessments/${assessmentId}/take`);
-  };
-
-  const handleBack = () => {
-    navigate("/assessments");
-  };
+  const backLink = (
+    <Link to="/assessments" className="btn btn-ghost btn-sm assessments__back">
+      <ArrowLeft size={16} aria-hidden="true" />
+      Assessments
+    </Link>
+  );
 
   if (loading) {
     return (
-      <div className="page-container">
-        <div className="loading-spinner"></div>
+      <div className="page assessments assessments__narrow">
+        <div className="card assessments__loading">
+          <span className="spinner" aria-hidden="true" />
+          Loading…
+        </div>
       </div>
     );
   }
 
   if (error || !assessment) {
     return (
-      <div className="page-container" style={{ padding: "2rem" }}>
-        <div className="glass-card-lg" style={{ textAlign: "center", padding: "3rem" }}>
-          <p className="body-md" style={{ color: "#EF4444" }}>
-            {error || "Assessment not found"}
-          </p>
-          <button onClick={handleBack} className="btn btn-secondary" style={{ marginTop: "1rem" }}>
-            Back to Assessments
-          </button>
+      <div className="page assessments assessments__narrow">
+        {backLink}
+        <div className="card empty-state">
+          <p className="empty-state__title">{error || "Assessment not found"}</p>
+          <Link to="/assessments" className="btn btn-secondary">
+            Back to assessments
+          </Link>
         </div>
       </div>
     );
   }
 
+  const questionCount = assessment.questions?.length || 0;
+
   return (
-    <div className="page-container" style={{ padding: "2rem", maxWidth: "800px", margin: "0 auto" }}>
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-        <button
-          onClick={handleBack}
-          className="btn btn-secondary"
-          style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "2rem" }}
-        >
-          <FiArrowLeft /> Back to Assessments
-        </button>
-
-        <div className="glass-card-lg">
-          <h1 className="heading-xl" style={{ marginBottom: "1rem" }}>
-            {assessment.name}
-          </h1>
-
-          <div style={{ display: "flex", gap: "2rem", marginBottom: "2rem", flexWrap: "wrap" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <FiClipboard style={{ color: "var(--lavender-dark)" }} />
-              <span className="body-md text-muted">{assessment?.questions?.length || 0} questions</span>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <FiClock style={{ color: "var(--lavender-dark)" }} />
-              <span className="body-md text-muted">~{Math.ceil((assessment?.questions?.length || 0) / 2)} minutes</span>
-            </div>
-          </div>
-
-          <div style={{ marginBottom: "2rem" }}>
-            <h3 className="heading-sm" style={{ marginBottom: "0.75rem" }}>
-              About This Assessment
-            </h3>
-            <p className="body-md" style={{ marginBottom: "1rem" }}>
-              {assessment.description}
-            </p>
-          </div>
-
-          <div style={{ marginBottom: "2rem" }}>
-            <h3 className="heading-sm" style={{ marginBottom: "0.75rem" }}>
-              Instructions
-            </h3>
-            <p className="body-md">{assessment.instructions}</p>
-          </div>
-
-          <div
-            style={{
-              padding: "1.5rem",
-              background: "rgba(169, 155, 234, 0.1)",
-              border: "1px solid rgba(169, 155, 234, 0.3)",
-              borderRadius: "12px",
-              marginBottom: "2rem",
-            }}
-          >
-            <div style={{ display: "flex", gap: "1rem", alignItems: "flex-start" }}>
-              <FiShield size={24} style={{ color: "var(--lavender-dark)", flexShrink: 0 }} />
-              <div>
-                <h4 className="heading-sm" style={{ marginBottom: "0.5rem" }}>
-                  Privacy & Important Information
-                </h4>
-                <ul className="body-sm" style={{ marginLeft: "1.5rem", lineHeight: "1.8" }}>
-                  <li>Your responses are confidential and stored securely</li>
-                  <li>This is a screening tool, not a diagnostic test</li>
-                  <li>Results cannot determine if you have a mental health condition</li>
-                  <li>If you're concerned about your well-being, speak with a mental health professional</li>
-                  <li>Take your time and answer honestly based on your recent experiences</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: "flex", gap: "1rem", justifyContent: "flex-end" }}>
-            <button onClick={handleBack} className="btn btn-secondary">
-              Cancel
-            </button>
-            <button
-              onClick={handleStart}
-              className="btn btn-primary"
-              style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
-            >
-              Start Assessment <FiArrowRight />
-            </button>
-          </div>
+    <div className="page assessments assessments__narrow">
+      {backLink}
+      <PageHeader eyebrow={assessment.assessmentType} title={assessment.name}>
+        <div className="assessment-meta">
+          <span>
+            <ListChecks size={14} aria-hidden="true" />
+            {questionCount} questions
+          </span>
+          <span>
+            <Clock size={14} aria-hidden="true" />
+            About {Math.max(1, Math.ceil(questionCount / 2))} min
+          </span>
         </div>
-      </motion.div>
+      </PageHeader>
+
+      <section className="card">
+        <div className="assessment-section">
+          <h2>About this assessment</h2>
+          <p>{assessment.description}</p>
+        </div>
+        <div className="assessment-section">
+          <h2>Instructions</h2>
+          <p>{assessment.instructions}</p>
+        </div>
+        <div className="assessment-section">
+          <h2>
+            <ShieldCheck size={16} aria-hidden="true" className="assessments__inline-icon" />
+            Before you start
+          </h2>
+          <ul>
+            <li>Your responses are confidential and stored securely.</li>
+            <li>This is a screening tool, not a diagnostic test, and can't determine whether you have a condition.</li>
+            <li>If you're concerned about your wellbeing, speak with a mental health professional.</li>
+            <li>Take your time and answer honestly, based on the last two weeks.</li>
+          </ul>
+        </div>
+      </section>
+
+      <div className="assessment-actions">
+        <Link to="/assessments" className="btn btn-secondary">
+          Cancel
+        </Link>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => navigate(`/assessments/${assessmentId}/take`)}
+        >
+          Start assessment
+          <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 };
 
 export default AssessmentInstructionsPage;
-

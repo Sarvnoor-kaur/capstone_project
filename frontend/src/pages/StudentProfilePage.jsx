@@ -1,426 +1,419 @@
-import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
-import { FiEdit3, FiCheck, FiX, FiAward } from "react-icons/fi";
-import { getProfile, updateProfile, updateProfilePicture } from "../services/profileService";
-import "../styles/mentovya.css";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Pencil, AlertCircle } from "lucide-react";
+import { getProfile, updateProfile } from "../services/profileService";
+import PageHeader from "../components/ui/PageHeader";
+import { useToast } from "../components/ui/Toast";
+import "./AccountPages.css";
+
+const YEARS = ["1st Year", "2nd Year", "3rd Year", "4th Year", "Graduate"];
+
+// Fields the completion score counts that a student can fill in here.
+const COMPLETION_FIELDS = [
+  ["studentId", "student ID"],
+  ["university", "university"],
+  ["department", "department"],
+  ["course", "course"],
+  ["yearOfStudy", "year of study"],
+  ["phoneNumber", "phone number"],
+  ["bio", "a short bio"],
+];
+
+const toForm = (profile = {}) => ({
+  studentId: profile.studentId || "",
+  university: profile.university || "",
+  department: profile.department || "",
+  course: profile.course || "",
+  yearOfStudy: profile.yearOfStudy || "",
+  phoneNumber: profile.phoneNumber || "",
+  dateOfBirth: profile.dateOfBirth ? profile.dateOfBirth.split("T")[0] : "",
+  bio: profile.bio || "",
+  shareMoodWithCounselor: profile.shareMoodWithCounselor === true,
+});
+
+const initials = (name = "") =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join("");
+
+const joinList = (items) =>
+  items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+
+const formatDob = (value) =>
+  new Date(`${value}T00:00:00Z`).toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+
+/** A label/value pair in read mode, or the matching input in edit mode. */
+const Field = ({ id, label, hint, editing, value, display, children, wide = false }) => (
+  <div className={`profile-field${wide ? " profile-field--wide" : ""}`}>
+    {editing ? (
+      <>
+        <label htmlFor={id} className="form-label">
+          {label}
+        </label>
+        {children}
+        {hint && <p className="form-hint">{hint}</p>}
+      </>
+    ) : (
+      <>
+        <dt>{label}</dt>
+        <dd>{value ? display ?? value : <span className="profile-field__empty">Not added</span>}</dd>
+      </>
+    )}
+  </div>
+);
+
+/** Name and email: shown in both modes, never editable here. */
+const StaticField = ({ label, value, editing }) => (
+  <div className="profile-field">
+    {editing ? (
+      <>
+        <p className="form-label">{label}</p>
+        <p className="profile-field__static">{value}</p>
+      </>
+    ) : (
+      <>
+        <dt>{label}</dt>
+        <dd>{value}</dd>
+      </>
+    )}
+  </div>
+);
+
+/** A description list when reading, a plain grid of form fields when editing. */
+const FieldList = ({ editing, children }) =>
+  editing ? <div className="profile-fields">{children}</div> : <dl className="profile-fields">{children}</dl>;
 
 const StudentProfilePage = () => {
-  const [profile, setProfile] = useState(null);
   const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
   const [completion, setCompletion] = useState(0);
+  const [formData, setFormData] = useState(toForm());
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-
-  const [formData, setFormData] = useState({
-    studentId: "",
-    university: "",
-    department: "",
-    course: "",
-    yearOfStudy: "",
-    phoneNumber: "",
-    dateOfBirth: "",
-    bio: "",
-    shareMoodWithCounselor: false,
-  });
+  const [toastNode, showToast] = useToast();
 
   useEffect(() => {
-    fetchProfile();
+    let active = true;
+    getProfile()
+      .then((data) => {
+        if (!active) return;
+        setUser(data.user);
+        setProfile(data.profile);
+        setCompletion(data.completion);
+        setFormData(toForm(data.profile));
+      })
+      .catch(() => active && setLoadError("Your profile couldn't be loaded. Refresh the page to try again."))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const fetchProfile = async () => {
-    try {
-      setLoading(true);
-      const data = await getProfile();
-      setUser(data.user);
-      setProfile(data.profile);
-      setCompletion(data.completion);
-
-      // Set form data
-      setFormData({
-        studentId: data.profile.studentId || "",
-        university: data.profile.university || "",
-        department: data.profile.department || "",
-        course: data.profile.course || "",
-        yearOfStudy: data.profile.yearOfStudy || "",
-        phoneNumber: data.profile.phoneNumber || "",
-        dateOfBirth: data.profile.dateOfBirth ? data.profile.dateOfBirth.split('T')[0] : "",
-        bio: data.profile.bio || "",
-        shareMoodWithCounselor: data.profile.shareMoodWithCounselor === true,
-      });
-    } catch (err) {
-      setError("Failed to load profile");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    const { name, value, type, checked } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: type === "checkbox" ? checked : value }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
-    setSuccess("");
     setSaving(true);
-
     try {
       const response = await updateProfile(formData);
-      setProfile(response.profile);
+      const saved = { ...response.profile, shareMoodWithCounselor: formData.shareMoodWithCounselor };
+      setProfile(saved);
+      setFormData(toForm(saved));
       setCompletion(response.completion);
-      setSuccess("Profile updated successfully!");
       setEditing(false);
-
-      setTimeout(() => setSuccess(""), 3000);
+      showToast("Profile saved");
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to update profile");
+      setError(err.response?.data?.message || "Your changes couldn't be saved. Please try again.");
     } finally {
       setSaving(false);
     }
   };
 
   const handleCancel = () => {
-    setEditing(false);
+    setFormData(toForm(profile));
     setError("");
-    // Reset form data
-    fetchProfile();
+    setEditing(false);
   };
 
   if (loading) {
     return (
-      <div className="page-container">
-        <div className="loading-spinner"></div>
+      <div className="page account">
+        <div className="card account__loading">
+          <span className="spinner" aria-hidden="true" />
+          Loading your profile…
+        </div>
       </div>
     );
   }
 
+  if (loadError || !profile) {
+    return (
+      <div className="page account">
+        <PageHeader eyebrow="Account" title="Profile" />
+        <div className="alert alert-danger" role="alert">
+          {loadError || "Your profile couldn't be loaded."}
+        </div>
+      </div>
+    );
+  }
+
+  const missing = COMPLETION_FIELDS.filter(([key]) => !String(profile[key] || "").trim()).map(
+    ([, label]) => label
+  );
+
   return (
-    <div className="page-container" style={{ padding: "2rem" }}>
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        {/* Header */}
-        <div style={{ marginBottom: "2rem" }}>
-          <h1 className="heading-xl" style={{ marginBottom: "0.5rem" }}>
-            My Profile
-          </h1>
-          <p className="body-md text-muted">
-            Manage your personal information and academic details
-          </p>
-        </div>
-
-        {/* Error/Success Messages */}
-        {error && (
-          <div
-            style={{
-              padding: "1rem",
-              background: "#FEE2E2",
-              borderLeft: "3px solid #EF4444",
-              borderRadius: "8px",
-              color: "#991B1B",
-              marginBottom: "1.5rem",
-            }}
-          >
-            {error}
-          </div>
-        )}
-
-        {success && (
-          <div
-            style={{
-              padding: "1rem",
-              background: "#D1FAE5",
-              borderLeft: "3px solid #10B981",
-              borderRadius: "8px",
-              color: "#065F46",
-              marginBottom: "1.5rem",
-            }}
-          >
-            {success}
-          </div>
-        )}
-
-        {/* Profile Completion */}
-        <div className="glass-card-lg" style={{ marginBottom: "1.5rem" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <div>
-              <h3 className="heading-sm">Profile Completion</h3>
-              <p className="body-sm text-muted">Complete your profile to get the most out of Mentovya</p>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
-              <div style={{ fontSize: "2rem", fontWeight: "600", color: "var(--lavender-dark)" }}>
-                {completion}%
-              </div>
-              <FiAward size={32} style={{ color: completion === 100 ? "var(--lavender-dark)" : "#D1D5DB" }} />
-            </div>
-          </div>
-          <div
-            style={{
-              width: "100%",
-              height: "8px",
-              background: "#E5E7EB",
-              borderRadius: "4px",
-              marginTop: "1rem",
-              overflow: "hidden",
-            }}
-          >
-            <div
-              style={{
-                width: `${completion}%`,
-                height: "100%",
-                background: "linear-gradient(90deg, #A99BEA 0%, #DDD7F7 100%)",
-                transition: "width 0.3s ease",
-              }}
-            />
-          </div>
-        </div>
-
-        {/* Profile Content */}
-        <div className="glass-card-lg">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "2rem" }}>
-            <h2 className="heading-md">Personal Information</h2>
-            {!editing ? (
-              <button
-                onClick={() => setEditing(true)}
-                className="btn btn-secondary"
-                style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
-              >
-                <FiEdit3 /> Edit Profile
+    <div className="page account">
+      <PageHeader
+        eyebrow="Account"
+        title="Profile"
+        subtitle="Your personal and academic details."
+        actions={
+          editing ? (
+            <>
+              <button type="button" className="btn btn-secondary" onClick={handleCancel} disabled={saving}>
+                Cancel
               </button>
-            ) : (
-              <div style={{ display: "flex", gap: "0.75rem" }}>
-                <button
-                  onClick={handleCancel}
-                  className="btn btn-secondary"
-                  disabled={saving}
-                  style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
-                >
-                  <FiX /> Cancel
-                </button>
-                <button
-                  onClick={handleSubmit}
-                  className="btn btn-primary"
-                  disabled={saving}
-                  style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
-                >
-                  {saving ? "Saving..." : <><FiCheck /> Save Changes</>}
-                </button>
-              </div>
-            )}
+              <button type="submit" form="profile-form" className="btn btn-primary" disabled={saving}>
+                {saving ? "Saving…" : "Save changes"}
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn btn-secondary" onClick={() => setEditing(true)}>
+              <Pencil size={16} aria-hidden="true" />
+              Edit profile
+            </button>
+          )
+        }
+      />
+
+      <section className="card profile-summary" aria-label="Account summary">
+        <div className="profile-summary__identity">
+          <span className="profile-summary__avatar" aria-hidden="true">
+            {initials(user?.name)}
+          </span>
+          <div>
+            <p className="profile-summary__name">{user?.name}</p>
+            <p className="profile-summary__email">{user?.email}</p>
           </div>
+          <span className="badge badge-primary">Student</span>
+        </div>
+        <div className="profile-summary__completion">
+          <div className="profile-summary__completion-row">
+            <span>Profile completion</span>
+            <strong>{completion}%</strong>
+          </div>
+          <div
+            className="progress"
+            role="progressbar"
+            aria-label="Profile completion"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={completion}
+          >
+            <div className="progress__fill" style={{ width: `${completion}%` }} />
+          </div>
+          {missing.length > 0 && (
+            <p className="profile-summary__hint">Add your {joinList(missing)} to complete your profile.</p>
+          )}
+        </div>
+      </section>
 
-          <form onSubmit={handleSubmit}>
-            {/* Basic Information */}
-            <div style={{ marginBottom: "2rem" }}>
-              <h3 className="heading-sm" style={{ marginBottom: "1rem" }}>Basic Information</h3>
+      {error && (
+        <div className="alert alert-danger" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "1.5rem" }}>
-                <div>
-                  <label className="form-label">
-                    Full Name
-                  </label>
-                  <input
-                    type="text"
-                    value={user?.name || ""}
-                    disabled
-                    className="form-input"
-                    style={{ background: "#F9FAFB", cursor: "not-allowed" }}
-                  />
-                  <p className="body-sm text-muted" style={{ marginTop: "0.25rem" }}>
-                    Contact support to change your name
-                  </p>
-                </div>
+      <form id="profile-form" className="card card--flush settings" onSubmit={handleSubmit}>
+        <div className="settings__section">
+          <div className="settings__intro">
+            <h2>Personal details</h2>
+            <p>Your name and email come from your account and can't be changed here.</p>
+          </div>
+          <FieldList editing={editing}>
+            <StaticField label="Full name" value={user?.name} editing={editing} />
+            <StaticField label="Email" value={user?.email} editing={editing} />
+            <Field id="phoneNumber" label="Phone number" editing={editing} value={profile.phoneNumber}>
+              <input
+                id="phoneNumber"
+                type="tel"
+                name="phoneNumber"
+                value={formData.phoneNumber}
+                onChange={handleChange}
+                className="form-input"
+                autoComplete="tel"
+              />
+            </Field>
+            <Field
+              id="dateOfBirth"
+              label="Date of birth"
+              editing={editing}
+              value={profile.dateOfBirth}
+              display={profile.dateOfBirth ? formatDob(profile.dateOfBirth.split("T")[0]) : null}
+            >
+              <input
+                id="dateOfBirth"
+                type="date"
+                name="dateOfBirth"
+                value={formData.dateOfBirth}
+                onChange={handleChange}
+                className="form-input"
+              />
+            </Field>
+          </FieldList>
+        </div>
 
-                <div>
-                  <label className="form-label">
-                    Email Address
-                  </label>
-                  <input
-                    type="email"
-                    value={user?.email || ""}
-                    disabled
-                    className="form-input"
-                    style={{ background: "#F9FAFB", cursor: "not-allowed" }}
-                  />
-                </div>
+        <div className="settings__section">
+          <div className="settings__intro">
+            <h2>Academic details</h2>
+            <p>Where and what you study.</p>
+          </div>
+          <FieldList editing={editing}>
+            <Field id="studentId" label="Student ID" editing={editing} value={profile.studentId}>
+              <input
+                id="studentId"
+                name="studentId"
+                value={formData.studentId}
+                onChange={handleChange}
+                className="form-input"
+              />
+            </Field>
+            <Field id="university" label="University" editing={editing} value={profile.university}>
+              <input
+                id="university"
+                name="university"
+                value={formData.university}
+                onChange={handleChange}
+                className="form-input"
+              />
+            </Field>
+            <Field id="department" label="Department" editing={editing} value={profile.department}>
+              <input
+                id="department"
+                name="department"
+                value={formData.department}
+                onChange={handleChange}
+                className="form-input"
+              />
+            </Field>
+            <Field id="course" label="Course or program" editing={editing} value={profile.course}>
+              <input
+                id="course"
+                name="course"
+                value={formData.course}
+                onChange={handleChange}
+                className="form-input"
+              />
+            </Field>
+            <Field id="yearOfStudy" label="Year of study" editing={editing} value={profile.yearOfStudy}>
+              <select
+                id="yearOfStudy"
+                name="yearOfStudy"
+                value={formData.yearOfStudy}
+                onChange={handleChange}
+                className="form-select"
+              >
+                <option value="">Select year</option>
+                {YEARS.map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </FieldList>
+        </div>
 
-                <div>
-                  <label className="form-label">
-                    Phone Number <span className="text-muted">(Optional)</span>
-                  </label>
-                  <input
-                    type="tel"
-                    name="phoneNumber"
-                    value={formData.phoneNumber}
-                    onChange={handleChange}
-                    disabled={!editing}
-                    className="form-input"
-                    placeholder="+1 (555) 123-4567"
-                  />
-                </div>
-
-                <div>
-                  <label className="form-label">
-                    Date of Birth <span className="text-muted">(Optional)</span>
-                  </label>
-                  <input
-                    type="date"
-                    name="dateOfBirth"
-                    value={formData.dateOfBirth}
-                    onChange={handleChange}
-                    disabled={!editing}
-                    className="form-input"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Academic Information */}
-            <div style={{ marginBottom: "2rem" }}>
-              <h3 className="heading-sm" style={{ marginBottom: "1rem" }}>Academic Information</h3>
-
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "1.5rem" }}>
-                <div>
-                  <label className="form-label">
-                    Student ID
-                  </label>
-                  <input
-                    type="text"
-                    name="studentId"
-                    value={formData.studentId}
-                    onChange={handleChange}
-                    disabled={!editing}
-                    className="form-input"
-                    placeholder="e.g., STU123456"
-                  />
-                </div>
-
-                <div>
-                  <label className="form-label">
-                    University
-                  </label>
-                  <input
-                    type="text"
-                    name="university"
-                    value={formData.university}
-                    onChange={handleChange}
-                    disabled={!editing}
-                    className="form-input"
-                    placeholder="Your university name"
-                  />
-                </div>
-
-                <div>
-                  <label className="form-label">
-                    Department
-                  </label>
-                  <input
-                    type="text"
-                    name="department"
-                    value={formData.department}
-                    onChange={handleChange}
-                    disabled={!editing}
-                    className="form-input"
-                    placeholder="e.g., Computer Science"
-                  />
-                </div>
-
-                <div>
-                  <label className="form-label">
-                    Course/Program
-                  </label>
-                  <input
-                    type="text"
-                    name="course"
-                    value={formData.course}
-                    onChange={handleChange}
-                    disabled={!editing}
-                    className="form-input"
-                    placeholder="e.g., BSc Computer Science"
-                  />
-                </div>
-
-                <div>
-                  <label className="form-label">
-                    Year of Study
-                  </label>
-                  <select
-                    name="yearOfStudy"
-                    value={formData.yearOfStudy}
-                    onChange={handleChange}
-                    disabled={!editing}
-                    className="form-input"
-                  >
-                    <option value="">Select year</option>
-                    <option value="1st Year">1st Year</option>
-                    <option value="2nd Year">2nd Year</option>
-                    <option value="3rd Year">3rd Year</option>
-                    <option value="4th Year">4th Year</option>
-                    <option value="Graduate">Graduate</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* Bio */}
-            <div>
-              <label className="form-label">
-                About Me <span className="text-muted">(Optional, max 500 characters)</span>
-              </label>
+        <div className="settings__section">
+          <div className="settings__intro">
+            <h2>About you</h2>
+            <p>A few words about yourself. Optional.</p>
+          </div>
+          <FieldList editing={editing}>
+            <Field
+              id="bio"
+              label="Bio"
+              editing={editing}
+              value={profile.bio}
+              wide
+              hint={`${formData.bio.length} / 500 characters`}
+            >
               <textarea
+                id="bio"
                 name="bio"
                 value={formData.bio}
                 onChange={handleChange}
-                disabled={!editing}
-                className="form-input"
-                rows="4"
-                maxLength="500"
-                placeholder="Tell us a bit about yourself..."
-                style={{ resize: "vertical" }}
+                className="form-textarea"
+                rows={4}
+                maxLength={500}
               />
-              <p className="body-sm text-muted" style={{ marginTop: "0.25rem", textAlign: "right" }}>
-                {formData.bio.length} / 500 characters
-              </p>
-            </div>
+            </Field>
+          </FieldList>
+        </div>
 
-            <div style={{ marginTop: "2rem" }}>
-              <h3 className="heading-sm" style={{ marginBottom: "0.75rem" }}>
-                Mood sharing
-              </h3>
-              <label
-                className="body-md"
-                style={{ display: "flex", alignItems: "flex-start", gap: "0.75rem" }}
-              >
+        <div className="settings__section">
+          <div className="settings__intro">
+            <h2>Mood sharing</h2>
+            <p>
+              The same setting as Counselor Data Sharing on the <Link to="/consent">Consent</Link> page.
+            </p>
+          </div>
+          <div className="settings__control">
+            {editing ? (
+              <label className="switch">
                 <input
                   type="checkbox"
                   name="shareMoodWithCounselor"
                   checked={formData.shareMoodWithCounselor}
-                  onChange={(event) =>
-                    setFormData((previous) => ({
-                      ...previous,
-                      shareMoodWithCounselor: event.target.checked,
-                    }))
-                  }
-                  disabled={!editing}
+                  onChange={handleChange}
                 />
-                <span>Allow counselors to view the check-ins I choose to share.</span>
+                <span className="switch__track" aria-hidden="true" />
+                <span>Let counselors see the check-ins I choose to share</span>
               </label>
-              <p className="body-sm text-muted" style={{ marginTop: "0.5rem" }}>
-                This setting is off by default. Even when enabled, counselors only see individual check-ins that you mark as shareable.
+            ) : (
+              <p className="settings__status">
+                <span className={`badge ${profile.shareMoodWithCounselor ? "badge-success" : ""}`}>
+                  {profile.shareMoodWithCounselor ? "On" : "Off"}
+                </span>
+                Counselors {profile.shareMoodWithCounselor ? "can" : "can't"} see check-ins you mark as shared.
               </p>
-            </div>
-          </form>
+            )}
+            <p className="form-hint">
+              Off by default. Even when it's on, counselors only see the individual check-ins you mark as
+              shared.
+            </p>
+          </div>
         </div>
-      </motion.div>
+
+        {editing && (
+          <div className="settings__footer">
+            <button type="button" className="btn btn-secondary" onClick={handleCancel} disabled={saving}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? "Saving…" : "Save changes"}
+            </button>
+          </div>
+        )}
+      </form>
+
+      {toastNode}
     </div>
   );
 };
