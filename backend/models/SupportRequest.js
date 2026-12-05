@@ -28,16 +28,27 @@ const supportRequestSchema = new mongoose.Schema(
       default: "open",
     },
     counselorNote: String,
+    // Set when a counselor accepts a call request and its Google Meet is created.
+    meetLink: String,
+    calendarEventId: String,
+    acceptedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+    },
+    acceptedAt: Date,
   },
   { timestamps: true }
 );
 
+// Modes where the student books a 30-minute session slot.
+export const SCHEDULED_MODES = ["in_person", "call"];
+
+// One counselor session per slot, whether it is in person or a call.
 supportRequestSchema.index(
   { appointmentSlot: 1 },
   {
     unique: true,
     partialFilterExpression: {
-      preferredMode: "in_person",
       appointmentSlot: { $type: "string" },
     },
   }

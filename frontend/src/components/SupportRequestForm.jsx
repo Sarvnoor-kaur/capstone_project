@@ -7,6 +7,9 @@ const getLocalDate = () => {
   return new Date(date.getTime() - offset).toISOString().slice(0, 10);
 };
 
+// Contact modes where the student books a 30-minute session slot.
+const SCHEDULED_MODES = ["in_person", "call"];
+
 const SupportRequestForm = ({ onRequestSubmit }) => {
   const [timezoneOffset] = useState(() => new Date().getTimezoneOffset());
   const [formData, setFormData] = useState({
@@ -22,9 +25,10 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
+  const needsSlot = SCHEDULED_MODES.includes(formData.preferredMode);
 
   useEffect(() => {
-    if (formData.preferredMode !== "in_person" || !appointmentDate) {
+    if (!needsSlot || !appointmentDate) {
       setAvailableSlots([]);
       setSlotsError("");
       setSlotsLoading(false);
@@ -59,7 +63,7 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
     return () => {
       active = false;
     };
-  }, [appointmentDate, formData.preferredMode]);
+  }, [appointmentDate, needsSlot]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -85,7 +89,7 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
         topic: formData.topic,
         preferredMode: formData.preferredMode,
         description: formData.description,
-        ...(formData.preferredMode === "in_person"
+        ...(needsSlot
           ? {
               appointmentSlot: formData.appointmentSlot,
               timezoneOffset,
@@ -159,8 +163,15 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
         </select>
       </div>
 
-      {formData.preferredMode === "in_person" && (
+      {needsSlot && (
         <>
+          {formData.preferredMode === "call" && (
+            <p className="body-sm text-muted">
+              Your call will take place on Google Meet. Once a counselor
+              accepts your request, the meeting link will appear under Your
+              Support Requests.
+            </p>
+          )}
           <div className="form-group">
             <label htmlFor="appointmentDate" className="form-label">
               Session date
@@ -248,7 +259,7 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
         disabled={
           loading ||
           slotsLoading ||
-          (formData.preferredMode === "in_person" && !formData.appointmentSlot)
+          (needsSlot && !formData.appointmentSlot)
         }
       >
         {loading ? "Submitting..." : "Submit Request"}

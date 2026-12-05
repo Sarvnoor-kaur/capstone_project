@@ -8,6 +8,7 @@ import {
   FiCheckCircle,
 } from "react-icons/fi";
 import SupportRequestForm from "../components/SupportRequestForm";
+import MeetLinkPanel from "../components/MeetLinkPanel";
 import { formatAppointmentSlot } from "../utils/formatAppointmentSlot";
 
 const SupportPage = () => {
@@ -106,6 +107,25 @@ const SupportPage = () => {
                       <strong>Counselor Response:</strong>
                       <p>{request.counselorNote}</p>
                     </div>
+                  )}
+                  {request.meetLink ? (
+                    <MeetLinkPanel request={request} viewer="student" />
+                  ) : (
+                    request.preferredMode === "call" &&
+                    request.appointmentSlot &&
+                    request.status !== "closed" && (
+                      <p
+                        style={{
+                          marginTop: "1rem",
+                          fontSize: "0.875rem",
+                          color: "var(--text-secondary)",
+                        }}
+                      >
+                        <FiClock style={{ marginRight: "0.375rem", verticalAlign: "-2px" }} />
+                        Waiting for a counselor to accept. Your Google Meet link
+                        will appear here.
+                      </p>
+                    )
                   )}
                   <div
                     style={{

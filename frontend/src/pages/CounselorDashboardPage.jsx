@@ -8,8 +8,10 @@ import {
   FiTrash2,
   FiEdit,
   FiRefreshCw,
+  FiVideo,
 } from "react-icons/fi";
 import ResourceForm from "../components/ResourceForm";
+import MeetLinkPanel from "../components/MeetLinkPanel";
 import { formatAppointmentSlot } from "../utils/formatAppointmentSlot";
 
 const moodLabels = ["", "Very Sad", "Sad", "Okay", "Happy", "Very Happy"];
@@ -27,6 +29,8 @@ const CounselorDashboardPage = () => {
   const [studentHistory, setStudentHistory] = useState(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
+  const [acceptingId, setAcceptingId] = useState(null);
+  const [acceptErrors, setAcceptErrors] = useState({});
 
   const fetchRequests = async () => {
     try {
@@ -89,6 +93,27 @@ const CounselorDashboardPage = () => {
       );
     } catch (err) {
       console.error("Failed to update request status", err);
+    }
+  };
+
+  // Accepting a call request schedules a Google Meet for the booked slot.
+  const handleAcceptCall = async (requestId) => {
+    setAcceptingId(requestId);
+    setAcceptErrors((previous) => ({ ...previous, [requestId]: "" }));
+    try {
+      const response = await axios.post(`/support/${requestId}/accept`);
+      setRequests((previous) =>
+        previous.map((req) => (req._id === requestId ? response.data : req))
+      );
+    } catch (err) {
+      setAcceptErrors((previous) => ({
+        ...previous,
+        [requestId]:
+          err.response?.data?.message ||
+          "Couldn't create the Google Meet link. Please try again.",
+      }));
+    } finally {
+      setAcceptingId(null);
     }
   };
 
@@ -283,8 +308,10 @@ const CounselorDashboardPage = () => {
                           {request.topic}
                         </h3>
                         <p className="support-request-meta">
-                          <strong>Student:</strong> {request.student.name} (
-                          {request.student.email})
+                          <strong>Student:</strong>{" "}
+                          {request.student
+                            ? `${request.student.name} (${request.student.email})`
+                            : "Deleted student"}
                         </p>
                       </div>
                       <span
@@ -303,6 +330,10 @@ const CounselorDashboardPage = () => {
                       <strong>Description:</strong> {request.description}
                     </p>
 
+                    {request.meetLink && (
+                      <MeetLinkPanel request={request} viewer="counselor" />
+                    )}
+
                     <div style={{ marginTop: "1rem" }}>
                       <textarea
                         className="form-textarea"
@@ -312,20 +343,42 @@ const CounselorDashboardPage = () => {
                         style={{ marginBottom: "0.75rem" }}
                       />
                       <div style={{ display: "flex", gap: "0.5rem" }}>
-                        <button
-                          className="btn btn-secondary"
-                          style={{ fontSize: "0.875rem" }}
-                          onClick={() =>
-                            handleStatusChange(
-                              request._id,
-                              "in_progress",
-                              document.getElementById(`note-${request._id}`)
-                                .value
-                            )
-                          }
-                        >
-                          <FiEdit /> In Progress
-                        </button>
+                        {request.preferredMode === "call" &&
+                        request.appointmentSlot &&
+                        !request.meetLink &&
+                        request.status !== "closed" ? (
+                          <button
+                            className="btn"
+                            style={{
+                              fontSize: "0.875rem",
+                              background: "var(--primary-600)",
+                              color: "#fff",
+                              opacity: acceptingId === request._id ? 0.7 : 1,
+                            }}
+                            onClick={() => handleAcceptCall(request._id)}
+                            disabled={acceptingId === request._id}
+                          >
+                            <FiVideo />{" "}
+                            {acceptingId === request._id
+                              ? "Creating Meet link..."
+                              : "Accept & create Meet link"}
+                          </button>
+                        ) : (
+                          <button
+                            className="btn btn-secondary"
+                            style={{ fontSize: "0.875rem" }}
+                            onClick={() =>
+                              handleStatusChange(
+                                request._id,
+                                "in_progress",
+                                document.getElementById(`note-${request._id}`)
+                                  .value
+                              )
+                            }
+                          >
+                            <FiEdit /> In Progress
+                          </button>
+                        )}
                         <button
                           className="btn btn-success"
                           style={{ fontSize: "0.875rem" }}
@@ -341,6 +394,28 @@ const CounselorDashboardPage = () => {
                           Close
                         </button>
                       </div>
+                      {acceptErrors[request._id] && (
+                        <div
+                          className="alert alert-error"
+                          role="alert"
+                          style={{ marginTop: "0.75rem", marginBottom: 0 }}
+                        >
+                          {acceptErrors[request._id]}
+                        </div>
+                      )}
+                      {request.preferredMode === "call" &&
+                        !request.appointmentSlot && (
+                          <p
+                            style={{
+                              marginTop: "0.75rem",
+                              fontSize: "0.8125rem",
+                              color: "var(--text-tertiary)",
+                            }}
+                          >
+                            This call request was sent without a session time,
+                            so a Google Meet link can't be scheduled for it.
+                          </p>
+                        )}
                     </div>
 
                     <div
