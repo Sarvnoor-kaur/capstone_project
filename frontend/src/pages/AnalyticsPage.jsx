@@ -1,370 +1,144 @@
-import { useState, useEffect } from "react";
+import { useState, useMemo } from "react";
+import { Link } from "react-router-dom";
+import { RefreshCw, TrendingUp, ListChecks, CalendarCheck, CalendarRange, BarChart3 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
-import axios from "../api/axiosClient";
-import { motion } from "framer-motion";
-import {
-  TrendingUp, Calendar, Activity, BarChart2, Zap,
-  PieChart, Clock, Flame, Award, RefreshCw,
-} from "lucide-react";
-
-// All the existing chart components
-import MoodHeatmap from "../components/MoodHeatmap";
-import MoodScatterChart from "../components/MoodScatterChart";
+import useMoodData from "../hooks/useMoodData";
+import PageHeader from "../components/ui/PageHeader";
+import StatTile from "../components/ui/StatTile";
 import MoodTrendChart from "../components/MoodTrendChart";
+import MonthlySummaryChart from "../components/MonthlySummaryChart";
 import WeeklyComparisonChart from "../components/WeeklyComparisonChart";
 import TimeOfDayChart from "../components/TimeOfDayChart";
-import MoodGaugeChart from "../components/MoodGaugeChart";
-import MoodFrequencyChart from "../components/MoodFrequencyChart";
-import MonthlySummaryChart from "../components/MonthlySummaryChart";
 import MoodDistributionChart from "../components/MoodDistributionChart";
-import MoodRadarChart from "../components/MoodRadarChart";
-
+import MoodHeatmap from "../components/MoodHeatmap";
+import { getMood } from "../theme/chartTheme";
 import "./AnalyticsPage.css";
+
+const recentAverage = (entries) =>
+  entries.length ? entries.reduce((sum, e) => sum + e.mood, 0) / entries.length : null;
+
+const ChartCard = ({ title, subtitle, children, className = "" }) => (
+  <section className={`card analytics__card ${className}`}>
+    <div className="card-header">
+      <div>
+        <h2 className="card-title">{title}</h2>
+        {subtitle && <p className="card-subtitle">{subtitle}</p>}
+      </div>
+    </div>
+    {children}
+  </section>
+);
 
 const AnalyticsPage = () => {
   const { user } = useAuth();
-  const [entries, setEntries] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("overview");
+  const { entries, summary, loading, error: loadError, reload } = useMoodData(Boolean(user));
+  const [refreshing, setRefreshing] = useState(false);
 
-  const loadEntries = async () => {
-    setLoading(true);
-    try {
-      const res = await axios.get("/mood");
-      const data = res.data || [];
-      setEntries(data);
-    } catch (err) {
-      console.error("Failed to load mood entries:", err);
-      setEntries([]);
-    } finally {
-      setLoading(false);
-    }
+  const recent = useMemo(() => recentAverage(entries), [entries]);
+  const weeklyAverage = summary?.weeklyAverage ?? null;
+  const totalEntries = summary?.totalEntries ?? entries.length;
+  const streak = summary?.currentStreak ?? 0;
+  const capped = totalEntries > entries.length;
+
+  const refresh = async () => {
+    setRefreshing(true);
+    await reload();
+    setRefreshing(false);
   };
 
-  useEffect(() => { loadEntries(); }, [user]);
-
-  /* ─── summary stats ─── */
-  const stats = (() => {
-    if (!entries.length) return { avg: 0, total: 0, streak: 0, best: 0 };
-    const avg = (entries.reduce((s, e) => s + e.mood, 0) / entries.length).toFixed(1);
-    const best = Math.max(...entries.map(e => e.mood));
-    const total = entries.length;
-
-    // streak
-    const sorted = [...entries].sort((a, b) => new Date(b.date) - new Date(a.date));
-    let streak = 0;
-    const today = new Date();
-    for (let i = 0; i < sorted.length; i++) {
-      const d = new Date(sorted[i].date);
-      const expected = new Date(today);
-      expected.setDate(today.getDate() - i);
-      if (d.toDateString() === expected.toDateString()) streak++;
-      else break;
-    }
-    return { avg, total, streak, best };
-  })();
-
-  const tabs = [
-    { id: "overview", label: "Overview", icon: Activity },
-    { id: "trends", label: "Trends & Timeline", icon: TrendingUp },
-    { id: "breakdown", label: "Mood Breakdown", icon: PieChart },
-    { id: "patterns", label: "Time Patterns", icon: Clock },
-    { id: "heatmap", label: "12-Week Heatmap", icon: Calendar },
-    { id: "monthly", label: "Monthly Summary", icon: BarChart2 },
-  ];
-
-  const statCards = [
-    { label: "Average Mood", value: `${stats.avg}/5`, icon: TrendingUp, color: "lavender" },
-    { label: "Total Entries", value: stats.total, icon: Activity, color: "mint" },
-    { label: "Day Streak", value: `${stats.streak}d`, icon: Flame, color: "peach" },
-    { label: "Best Mood", value: `${stats.best}/5`, icon: Award, color: "purple" },
-  ];
-
-  if (loading) return (
-    <div className="analytics-loading">
-      <div className="analytics-loading-spinner" />
-      <p>Loading your mood analytics…</p>
-    </div>
-  );
-
   return (
-    <div className="analytics-page">
+    <div className="page analytics">
+      <PageHeader
+        eyebrow="Wellbeing"
+        title="Analytics"
+        subtitle="Patterns in your mood check-ins over time."
+        actions={
+          <button type="button" className="btn btn-secondary" onClick={refresh} disabled={loading || refreshing}>
+            <RefreshCw size={16} aria-hidden="true" className={refreshing ? "analytics__spin" : ""} />
+            {refreshing ? "Refreshing…" : "Refresh"}
+          </button>
+        }
+      />
 
-      {/* ── Header ── */}
-      <motion.div
-        className="analytics-page-header"
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        <div className="analytics-page-header-left">
-          <div className="analytics-page-badge">
-            <Activity size={15} />
-            <span>Mood Intelligence</span>
-          </div>
-          <h1 className="analytics-page-title">Your Wellness Analytics</h1>
-          <p className="analytics-page-subtitle">
-            Deep insights into your emotional patterns, trends, and wellbeing journey
+      {loading ? (
+        <div className="card analytics__loading">
+          <span className="spinner" aria-hidden="true" />
+          Loading your analytics…
+        </div>
+      ) : loadError && entries.length === 0 ? (
+        <div className="alert alert-danger" role="alert">
+          Your mood data could not be loaded. Use Refresh to try again.
+        </div>
+      ) : entries.length === 0 ? (
+        <div className="card empty-state">
+          <span className="empty-state__icon" aria-hidden="true">
+            <BarChart3 size={22} />
+          </span>
+          <p className="empty-state__title">No data yet</p>
+          <p className="empty-state__text">
+            Your charts will appear here once you have logged a few moods.
           </p>
+          <Link to="/mood" className="btn btn-primary">
+            Log your mood
+          </Link>
         </div>
-        <button className="analytics-refresh-btn" onClick={loadEntries}>
-          <RefreshCw size={16} />
-          <span>Refresh</span>
-        </button>
-      </motion.div>
-
-      {/* ── Empty state notice ── */}
-      {entries.length === 0 && (
-        <div className="analytics-empty-notice">
-          <Activity size={48} />
-          <h3>No mood data yet</h3>
-          <p>Start tracking your moods to see beautiful analytics and insights!</p>
-        </div>
-      )}
-
-      {/* ── Stat Cards ── */}
-      <div className="analytics-stat-grid">
-        {statCards.map((card, i) => {
-          const Icon = card.icon;
-          return (
-            <motion.div
-              key={card.label}
-              className="analytics-stat-card"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: i * 0.08 }}
-            >
-              <div className={`analytics-stat-icon ${card.color}`}>
-                <Icon size={20} />
-              </div>
-              <div>
-                <p className="analytics-stat-label">{card.label}</p>
-                <p className="analytics-stat-value">{card.value}</p>
-              </div>
-            </motion.div>
-          );
-        })}
-      </div>
-
-      {/* ── Tab Nav ── */}
-      <nav className="analytics-tabs">
-        {tabs.map(tab => {
-          const Icon = tab.icon;
-          return (
-            <button
-              key={tab.id}
-              className={`analytics-tab ${activeTab === tab.id ? "active" : ""}`}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              <Icon size={15} />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* ═══════════════════════════════
-              TAB: OVERVIEW
-      ═══════════════════════════════ */}
-      {activeTab === "overview" && (
-        <motion.div
-          className="analytics-tab-content"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.3 }}
-        >
-          {/* Gauge + Scatter side by side */}
-          <div className="analytics-two-col">
-            <div className="analytics-chart-card">
-              <div className="chart-card-header">
-                <h3>Wellness Score</h3>
-                <p>Overall mood health gauge</p>
-              </div>
-              <MoodGaugeChart entries={entries} />
-            </div>
-
-            <div className="analytics-chart-card">
-              <div className="chart-card-header">
-                <h3>Mood Scatter Plot</h3>
-                <p>All entries mapped over time</p>
-              </div>
-              <MoodScatterChart entries={entries} />
-            </div>
+      ) : (
+        <>
+          <div className="stat-grid">
+            <StatTile
+              label="7-day average"
+              icon={TrendingUp}
+              value={weeklyAverage != null ? `${weeklyAverage.toFixed(1)}/5` : "—"}
+              meta={weeklyAverage != null ? getMood(weeklyAverage).label : "No check-ins this week"}
+            />
+            <StatTile
+              label="Recent average"
+              icon={CalendarRange}
+              value={`${recent.toFixed(1)}/5`}
+              meta={`Last ${entries.length} check-in${entries.length === 1 ? "" : "s"}`}
+            />
+            <StatTile label="Total check-ins" icon={ListChecks} value={totalEntries} meta="All time" />
+            <StatTile
+              label="Current streak"
+              icon={CalendarCheck}
+              value={`${streak} ${streak === 1 ? "day" : "days"}`}
+              meta={streak > 0 ? "Consecutive days logged" : "Log today to start one"}
+            />
           </div>
 
-          {/* Distribution + Radar */}
-          <div className="analytics-two-col">
-            <div className="analytics-chart-card">
-              <div className="chart-card-header">
-                <h3>Mood Distribution</h3>
-                <p>How often each mood appears</p>
-              </div>
-              <MoodDistributionChart entries={entries} />
-            </div>
+          {capped && (
+            <p className="analytics__note">
+              Charts are based on your {entries.length} most recent check-ins.
+            </p>
+          )}
 
-            <div className="analytics-chart-card">
-              <div className="chart-card-header">
-                <h3>360° Mood Radar</h3>
-                <p>Emotional balance across states</p>
-              </div>
-              <MoodRadarChart entries={entries} />
-            </div>
-          </div>
-        </motion.div>
-      )}
-
-      {/* ═══════════════════════════════
-              TAB: TRENDS
-      ═══════════════════════════════ */}
-      {activeTab === "trends" && (
-        <motion.div
-          className="analytics-tab-content"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.3 }}
-        >
-          <div className="analytics-chart-card full-width">
-            <div className="chart-card-header">
-              <h3>30-Day Mood Trend</h3>
-              <p>Your daily average mood over the past month</p>
-            </div>
+          <ChartCard title="Daily mood" subtitle="Average of each day's check-ins over the last 30 days">
             <MoodTrendChart entries={entries} />
+          </ChartCard>
+
+          <div className="analytics__split">
+            <ChartCard title="Monthly summary" subtitle="Average and range for the last 6 months">
+              <MonthlySummaryChart entries={entries} />
+            </ChartCard>
+            <ChartCard title="Weekly average" subtitle="Last 4 weeks, Monday to Sunday">
+              <WeeklyComparisonChart entries={entries} />
+            </ChartCard>
           </div>
 
-          <div className="analytics-chart-card full-width">
-            <div className="chart-card-header">
-              <h3>Weekly Comparison</h3>
-              <p>Side-by-side average mood across the last 4 weeks</p>
-            </div>
-            <WeeklyComparisonChart entries={entries} />
-          </div>
-        </motion.div>
-      )}
-
-      {/* ═══════════════════════════════
-              TAB: BREAKDOWN
-      ═══════════════════════════════ */}
-      {activeTab === "breakdown" && (
-        <motion.div
-          className="analytics-tab-content"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.3 }}
-        >
-          <div className="analytics-chart-card full-width">
-            <div className="chart-card-header">
-              <h3>Mood Frequency Chart</h3>
-              <p>How many times each emotion was recorded</p>
-            </div>
-            <MoodFrequencyChart entries={entries} />
-          </div>
-
-          <div className="analytics-two-col">
-            <div className="analytics-chart-card">
-              <div className="chart-card-header">
-                <h3>Mood Distribution (Donut)</h3>
-                <p>Percentage breakdown of moods</p>
-              </div>
+          <div className="analytics__split">
+            <ChartCard title="Mood breakdown" subtitle="How often you logged each mood">
               <MoodDistributionChart entries={entries} />
-            </div>
-
-            <div className="analytics-chart-card">
-              <div className="chart-card-header">
-                <h3>Mood Scatter</h3>
-                <p>Entry-by-entry mood mapping</p>
-              </div>
-              <MoodScatterChart entries={entries} />
-            </div>
-          </div>
-        </motion.div>
-      )}
-
-      {/* ═══════════════════════════════
-              TAB: TIME PATTERNS
-      ═══════════════════════════════ */}
-      {activeTab === "patterns" && (
-        <motion.div
-          className="analytics-tab-content"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.3 }}
-        >
-          <div className="analytics-chart-card full-width">
-            <div className="chart-card-header">
-              <h3>Time of Day Analysis</h3>
-              <p>When do you feel your best? Morning, afternoon, evening or night?</p>
-            </div>
-            <TimeOfDayChart entries={entries} />
+            </ChartCard>
+            <ChartCard title="Time of day" subtitle="Average mood by when you checked in">
+              <TimeOfDayChart entries={entries} />
+            </ChartCard>
           </div>
 
-          <div className="analytics-two-col">
-            <div className="analytics-chart-card">
-              <div className="chart-card-header">
-                <h3>Radar Balance</h3>
-                <p>Emotional balance visualization</p>
-              </div>
-              <MoodRadarChart entries={entries} />
-            </div>
-
-            <div className="analytics-chart-card">
-              <div className="chart-card-header">
-                <h3>Wellness Gauge</h3>
-                <p>Your current overall wellness score</p>
-              </div>
-              <MoodGaugeChart entries={entries} />
-            </div>
-          </div>
-        </motion.div>
-      )}
-
-      {/* ═══════════════════════════════
-              TAB: HEATMAP
-      ═══════════════════════════════ */}
-      {activeTab === "heatmap" && (
-        <motion.div
-          className="analytics-tab-content"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.3 }}
-        >
-          <div className="analytics-chart-card full-width">
-            <div className="chart-card-header">
-              <h3>12-Week Mood Heatmap</h3>
-              <p>Like GitHub's contribution graph — your mood logged every day across 12 weeks</p>
-            </div>
+          <ChartCard title="Calendar" subtitle="Each square is one day in the last 12 weeks">
             <MoodHeatmap entries={entries} />
-          </div>
-        </motion.div>
+          </ChartCard>
+        </>
       )}
-
-      {/* ═══════════════════════════════
-              TAB: MONTHLY
-      ═══════════════════════════════ */}
-      {activeTab === "monthly" && (
-        <motion.div
-          className="analytics-tab-content"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.3 }}
-        >
-          <div className="analytics-chart-card full-width">
-            <div className="chart-card-header">
-              <h3>6-Month Mood Summary</h3>
-              <p>Dual-line chart showing average, highest and lowest mood each month</p>
-            </div>
-            <MonthlySummaryChart entries={entries} />
-          </div>
-
-          <div className="analytics-chart-card full-width">
-            <div className="chart-card-header">
-              <h3>30-Day Daily Trend</h3>
-              <p>Smooth area chart of your daily average mood</p>
-            </div>
-            <MoodTrendChart entries={entries} />
-          </div>
-        </motion.div>
-      )}
-
     </div>
   );
 };

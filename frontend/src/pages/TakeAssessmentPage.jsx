@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
-import { FiArrowLeft, FiArrowRight, FiCheck, FiAlertCircle, FiPhone } from "react-icons/fi";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Check, Phone, AlertCircle } from "lucide-react";
 import { getAssessmentById, startAssessment, submitAssessment } from "../services/assessmentService";
-import "../styles/mentovya.css";
+import Modal from "../components/ui/Modal";
+import "./Assessments.css";
 
 const TakeAssessmentPage = () => {
   const { assessmentId } = useParams();
@@ -17,80 +17,64 @@ const TakeAssessmentPage = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [showSafetyModal, setShowSafetyModal] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
+    let active = true;
+    const initializeAssessment = async () => {
+      try {
+        setLoading(true);
+        const assessmentData = await getAssessmentById(assessmentId);
+        if (!active) return;
+        setAssessment(assessmentData);
+        const attemptData = await startAssessment(assessmentId);
+        if (active) setAttemptId(attemptData.attemptId);
+      } catch {
+        if (active) setError("The assessment could not be started. Please try again.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
     initializeAssessment();
+    return () => {
+      active = false;
+    };
   }, [assessmentId]);
 
-  const initializeAssessment = async () => {
-    try {
-      setLoading(true);
-      const assessmentData = await getAssessmentById(assessmentId);
-      setAssessment(assessmentData);
-
-      const attemptData = await startAssessment(assessmentId);
-      setAttemptId(attemptData.attemptId);
-    } catch (err) {
-      setError("Failed to start assessment");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleSelectAnswer = (questionNumber, value) => {
-    setResponses((prev) => ({
-      ...prev,
-      [questionNumber]: value,
-    }));
+    setResponses((prev) => ({ ...prev, [questionNumber]: value }));
+    if (error) setError("");
 
-    // Check for PHQ-9 Question 9 safety concern
+    // PHQ-9 question 9 asks about thoughts of self-harm.
     if (assessment.assessmentType === "PHQ-9" && questionNumber === 9 && value > 0) {
       setShowSafetyModal(true);
     }
   };
 
-  const handleNext = () => {
-    if (currentQuestionIndex < assessment.questions.length - 1) {
-      setCurrentQuestionIndex((prev) => prev + 1);
+  const handleSubmitRequest = () => {
+    const unanswered = assessment.questions.filter(
+      (q) => q.required && responses[q.questionNumber] === undefined
+    );
+    if (unanswered.length > 0) {
+      setError(`Please answer every question. ${unanswered.length} remaining.`);
+      return;
     }
-  };
-
-  const handlePrevious = () => {
-    if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex((prev) => prev - 1);
-    }
+    setConfirmOpen(true);
   };
 
   const handleSubmit = async () => {
-    // Validate all questions are answered
-    const unansweredQuestions = assessment.questions.filter(
-      (q) => q.required && responses[q.questionNumber] === undefined
-    );
-
-    if (unansweredQuestions.length > 0) {
-      setError(`Please answer all required questions. ${unansweredQuestions.length} remaining.`);
-      return;
-    }
-
-    if (!window.confirm("Are you sure you want to submit your responses? You cannot change them after submission.")) {
-      return;
-    }
-
     try {
       setSubmitting(true);
       setError("");
-
       const formattedResponses = Object.entries(responses).map(([questionNumber, value]) => ({
-        questionNumber: parseInt(questionNumber),
+        questionNumber: parseInt(questionNumber, 10),
         value,
       }));
-
       const result = await submitAssessment(attemptId, formattedResponses);
-
-      // Navigate to result page
       navigate(`/assessments/results/${result.resultId}`);
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to submit assessment");
+      setConfirmOpen(false);
+      setError(err.response?.data?.message || "Your answers could not be submitted. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -98,314 +82,203 @@ const TakeAssessmentPage = () => {
 
   if (loading) {
     return (
-      <div className="page-container">
-        <div className="loading-spinner"></div>
-      </div>
-    );
-  }
-
-  if (error && !assessment) {
-    return (
-      <div className="page-container" style={{ padding: "2rem" }}>
-        <div className="glass-card-lg" style={{ textAlign: "center", padding: "3rem" }}>
-          <p className="body-md" style={{ color: "#EF4444" }}>
-            {error}
-          </p>
-          <button onClick={() => navigate("/assessments")} className="btn btn-secondary" style={{ marginTop: "1rem" }}>
-            Back to Assessments
-          </button>
+      <div className="page assessments assessments__narrow">
+        <div className="card assessments__loading">
+          <span className="spinner" aria-hidden="true" />
+          Preparing your assessment…
         </div>
       </div>
     );
   }
 
+  if (!assessment) {
+    return (
+      <div className="page assessments assessments__narrow">
+        <div className="card empty-state">
+          <p className="empty-state__title">{error || "Assessment not found"}</p>
+          <Link to="/assessments" className="btn btn-secondary">
+            Back to assessments
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const total = assessment.questions.length;
   const currentQuestion = assessment.questions[currentQuestionIndex];
-  const progress = ((currentQuestionIndex + 1) / assessment.questions.length) * 100;
-  const isLastQuestion = currentQuestionIndex === assessment.questions.length - 1;
-  const allAnswered = assessment.questions.every((q) => !q.required || responses[q.questionNumber] !== undefined);
+  const answeredCount = Object.keys(responses).length;
+  const progress = (answeredCount / total) * 100;
+  const isLastQuestion = currentQuestionIndex === total - 1;
+  const currentAnswered = responses[currentQuestion.questionNumber] !== undefined;
+  // The stored questions are fragments ("Feeling tired…"); the stem is the first
+  // sentence of the assessment's own instructions.
+  const stem = assessment.instructions?.split("?")[0]?.trim();
+  const allAnswered = assessment.questions.every(
+    (q) => !q.required || responses[q.questionNumber] !== undefined
+  );
 
   return (
-    <div className="page-container" style={{ padding: "2rem", maxWidth: "900px", margin: "0 auto" }}>
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-        {/* Header */}
-        <div style={{ marginBottom: "2rem" }}>
-          <button
-            onClick={() => navigate("/assessments")}
-            className="btn btn-secondary"
-            style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "1rem" }}
-          >
-            <FiArrowLeft /> Exit Assessment
-          </button>
-          <h2 className="heading-lg">{assessment.name}</h2>
+    <div className="page assessments assessments__narrow">
+      <Link to="/assessments" className="btn btn-ghost btn-sm assessments__back">
+        <ArrowLeft size={16} aria-hidden="true" />
+        Exit assessment
+      </Link>
+
+      <header className="page-header">
+        <div className="page-header__text">
+          <p className="page-eyebrow">{assessment.assessmentType}</p>
+          <h1 className="page-title">{assessment.name}</h1>
         </div>
+      </header>
 
-        {/* Progress Bar */}
-        <div style={{ marginBottom: "2rem" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
-            <span className="body-sm text-muted">
-              Question {currentQuestionIndex + 1} of {assessment.questions.length}
-            </span>
-            <span className="body-sm text-muted">{Math.round(progress)}% Complete</span>
-          </div>
-          <div
-            style={{
-              width: "100%",
-              height: "8px",
-              background: "#E5E7EB",
-              borderRadius: "4px",
-              overflow: "hidden",
-            }}
-          >
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${progress}%` }}
-              transition={{ duration: 0.3 }}
-              style={{
-                height: "100%",
-                background: "linear-gradient(90deg, #A99BEA 0%, #DDD7F7 100%)",
-              }}
-            />
-          </div>
+      <div className="question-progress">
+        <div className="question-progress__row">
+          <span>
+            Question {currentQuestionIndex + 1} of {total}
+          </span>
+          <span>
+            {answeredCount} of {total} answered
+          </span>
         </div>
-
-        {/* Error Message */}
-        {error && (
-          <div
-            style={{
-              padding: "1rem",
-              background: "#FEE2E2",
-              borderLeft: "3px solid #EF4444",
-              borderRadius: "8px",
-              color: "#991B1B",
-              marginBottom: "1.5rem",
-            }}
-          >
-            {error}
-          </div>
-        )}
-
-        {/* Question Card */}
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={currentQuestionIndex}
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.3 }}
-            className="glass-card-lg"
-          >
-            <div style={{ marginBottom: "2rem" }}>
-              <div style={{ display: "flex", alignItems: "flex-start", gap: "1rem", marginBottom: "1rem" }}>
-                <div
-                  style={{
-                    width: "32px",
-                    height: "32px",
-                    borderRadius: "50%",
-                    background: "var(--lavender-dark)",
-                    color: "white",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontWeight: "600",
-                    flexShrink: 0,
-                  }}
-                >
-                  {currentQuestion.questionNumber}
-                </div>
-                <h3 className="heading-md" style={{ flex: 1 }}>
-                  {currentQuestion.questionText}
-                </h3>
-              </div>
-            </div>
-
-            {/* Answer Options */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-              {currentQuestion.options.map((option) => {
-                const isSelected = responses[currentQuestion.questionNumber] === option.value;
-                return (
-                  <motion.button
-                    key={option.value}
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => handleSelectAnswer(currentQuestion.questionNumber, option.value)}
-                    style={{
-                      padding: "1.25rem",
-                      border: isSelected
-                        ? "2px solid var(--lavender-dark)"
-                        : "2px solid #E5E7EB",
-                      borderRadius: "12px",
-                      background: isSelected
-                        ? "rgba(169, 155, 234, 0.1)"
-                        : "white",
-                      textAlign: "left",
-                      cursor: "pointer",
-                      transition: "all 0.3s ease",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                    }}
-                  >
-                    <span
-                      className="body-md"
-                      style={{
-                        fontWeight: isSelected ? "600" : "400",
-                        color: isSelected ? "var(--lavender-dark)" : "#1F2937",
-                      }}
-                    >
-                      {option.label}
-                    </span>
-                    {isSelected && <FiCheck size={20} style={{ color: "var(--lavender-dark)" }} />}
-                  </motion.button>
-                );
-              })}
-            </div>
-          </motion.div>
-        </AnimatePresence>
-
-        {/* Navigation Buttons */}
-        <div style={{ display: "flex", justifyContent: "space-between", marginTop: "2rem" }}>
-          <button
-            onClick={handlePrevious}
-            disabled={currentQuestionIndex === 0}
-            className="btn btn-secondary"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.5rem",
-              opacity: currentQuestionIndex === 0 ? 0.5 : 1,
-            }}
-          >
-            <FiArrowLeft /> Previous
-          </button>
-
-          {!isLastQuestion ? (
-            <button
-              onClick={handleNext}
-              disabled={responses[currentQuestion.questionNumber] === undefined}
-              className="btn btn-primary"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "0.5rem",
-                opacity: responses[currentQuestion.questionNumber] === undefined ? 0.5 : 1,
-              }}
-            >
-              Next <FiArrowRight />
-            </button>
-          ) : (
-            <button
-              onClick={handleSubmit}
-              disabled={!allAnswered || submitting}
-              className="btn btn-primary"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "0.5rem",
-                opacity: !allAnswered || submitting ? 0.5 : 1,
-              }}
-            >
-              {submitting ? "Submitting..." : <><FiCheck /> Submit Assessment</>}
-            </button>
-          )}
-        </div>
-
-        {/* Answer Progress Indicator */}
-        <div style={{ marginTop: "2rem", textAlign: "center" }}>
-          <p className="body-sm text-muted">
-            {Object.keys(responses).length} of {assessment.questions.length} questions answered
-          </p>
-        </div>
-      </motion.div>
-
-      {/* Safety Modal for PHQ-9 Question 9 */}
-      {showSafetyModal && (
         <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(0, 0, 0, 0.5)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 1000,
-            padding: "2rem",
-          }}
-          onClick={() => setShowSafetyModal(false)}
+          className="progress"
+          role="progressbar"
+          aria-label="Questions answered"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={answeredCount}
         >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="glass-card-lg"
-            style={{ maxWidth: "600px", width: "100%" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ textAlign: "center", marginBottom: "1.5rem" }}>
-              <FiAlertCircle size={48} style={{ color: "#DC2626", marginBottom: "1rem" }} />
-              <h3 className="heading-md" style={{ marginBottom: "0.5rem" }}>
-                We're Here to Support You
-              </h3>
-              <p className="body-md">
-                Your well-being matters to us. If you're having thoughts of self-harm, please reach out for support.
-              </p>
-            </div>
+          <div className="progress__fill" style={{ width: `${progress}%` }} />
+        </div>
+      </div>
 
-            <div
-              style={{
-                padding: "1.5rem",
-                background: "rgba(220, 38, 38, 0.1)",
-                borderRadius: "12px",
-                marginBottom: "1.5rem",
-              }}
-            >
-              <h4 className="heading-sm" style={{ marginBottom: "1rem", color: "#991B1B" }}>
-                Crisis Resources in India
-              </h4>
-              <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                  <FiPhone style={{ color: "#991B1B" }} />
-                  <span className="body-sm">
-                    <strong>Vandrevala Foundation:</strong> 1860-2662-345 (24/7)
-                  </span>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                  <FiPhone style={{ color: "#991B1B" }} />
-                  <span className="body-sm">
-                    <strong>AASRA:</strong> 91-22-27546669 (24/7)
-                  </span>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                  <FiPhone style={{ color: "#991B1B" }} />
-                  <span className="body-sm">
-                    <strong>iCall:</strong> 022-25521111 (Mon-Sat, 8 AM - 10 PM)
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div style={{ marginBottom: "1.5rem" }}>
-              <p className="body-sm" style={{ marginBottom: "0.5rem" }}>
-                <strong>You can also:</strong>
-              </p>
-              <ul className="body-sm" style={{ marginLeft: "1.5rem", lineHeight: "1.8" }}>
-                <li>Contact your campus counseling center</li>
-                <li>Speak with a trusted friend, family member, or counselor</li>
-                <li>Visit the nearest hospital emergency department</li>
-              </ul>
-            </div>
-
-            <button
-              onClick={() => setShowSafetyModal(false)}
-              className="btn btn-primary"
-              style={{ width: "100%" }}
-            >
-              Continue Assessment
-            </button>
-          </motion.div>
+      {error && (
+        <div className="alert alert-danger" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
+
+      <section className="card question" key={currentQuestionIndex}>
+        <fieldset className="question__options">
+          <legend>
+            {stem && <span className="question__stem">{stem}?</span>}
+            <span className="question__text">{currentQuestion.questionText}</span>
+          </legend>
+          {currentQuestion.options.map((option) => (
+            <label key={option.value} className="answer-option">
+              <input
+                type="radio"
+                name={`question-${currentQuestion.questionNumber}`}
+                value={option.value}
+                checked={responses[currentQuestion.questionNumber] === option.value}
+                onChange={() => handleSelectAnswer(currentQuestion.questionNumber, option.value)}
+              />
+              {option.label}
+            </label>
+          ))}
+        </fieldset>
+      </section>
+
+      <div className="question-nav">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => setCurrentQuestionIndex((i) => Math.max(0, i - 1))}
+          disabled={currentQuestionIndex === 0}
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          Previous
+        </button>
+
+        {!isLastQuestion ? (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setCurrentQuestionIndex((i) => Math.min(total - 1, i + 1))}
+            disabled={!currentAnswered}
+          >
+            Next
+            <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleSubmitRequest}
+            disabled={!allAnswered || submitting}
+          >
+            <Check size={16} aria-hidden="true" />
+            Submit answers
+          </button>
+        )}
+      </div>
+
+      <Modal
+        open={confirmOpen}
+        onClose={() => !submitting && setConfirmOpen(false)}
+        dismissible={!submitting}
+        size="sm"
+        title="Submit your answers?"
+        description="You won't be able to change them after you submit."
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setConfirmOpen(false)}
+              disabled={submitting}
+            >
+              Review answers
+            </button>
+            <button type="button" className="btn btn-primary" onClick={handleSubmit} disabled={submitting}>
+              {submitting ? "Submitting…" : "Submit"}
+            </button>
+          </>
+        }
+      />
+
+      <Modal
+        open={showSafetyModal}
+        onClose={() => setShowSafetyModal(false)}
+        title="We're here to support you"
+        description="Your wellbeing matters. If you're having thoughts of self-harm, please reach out for support now."
+        footer={
+          <button type="button" className="btn btn-primary" onClick={() => setShowSafetyModal(false)}>
+            Continue assessment
+          </button>
+        }
+      >
+        <p className="form-label">Crisis resources in India</p>
+        <ul className="crisis-lines">
+          <li>
+            <Phone size={14} aria-hidden="true" />
+            <span>
+              <strong>Vandrevala Foundation:</strong> <a href="tel:18602662345">1860-2662-345</a> (24/7)
+            </span>
+          </li>
+          <li>
+            <Phone size={14} aria-hidden="true" />
+            <span>
+              <strong>AASRA:</strong> <a href="tel:912227546669">91-22-27546669</a> (24/7)
+            </span>
+          </li>
+          <li>
+            <Phone size={14} aria-hidden="true" />
+            <span>
+              <strong>iCall:</strong> <a href="tel:02225521111">022-25521111</a> (Mon–Sat, 8 AM – 10 PM)
+            </span>
+          </li>
+        </ul>
+        <p className="form-label">You can also</p>
+        <ul className="assessments__list">
+          <li>Contact your campus counseling center</li>
+          <li>Speak with a trusted friend, family member, or counselor</li>
+          <li>Visit the nearest hospital emergency department</li>
+        </ul>
+      </Modal>
     </div>
   );
 };
 
 export default TakeAssessmentPage;
-

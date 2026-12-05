@@ -40,4 +40,20 @@ describe("DailyMoodCheck", () => {
       await screen.findByRole("alert")
     ).toHaveTextContent("Your mood could not be saved.");
   });
+
+  it("does not allow another check-in when today's mood is already recorded", () => {
+    const onMoodSubmit = vi.fn();
+    render(
+      <DailyMoodCheck
+        onMoodSubmit={onMoodSubmit}
+        weeklyStats={{ todayMood: 4 }}
+      />
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "You've already checked in today."
+    );
+    expect(screen.queryByRole("button", { name: /Very Happy/i })).toBeNull();
+    expect(onMoodSubmit).not.toHaveBeenCalled();
+  });
 });

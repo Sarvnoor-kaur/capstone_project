@@ -1,199 +1,65 @@
-/* Recent Activity Styles */
+/* Dashboard: recent check-ins */
 
-.recent-activity-section {
-  margin-bottom: var(--spacing-3xl);
+.recent-activity__message {
+  font-size: var(--text-base);
+  color: var(--color-text-muted);
 }
 
-.activity-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
-  max-width: 900px;
+.recent-activity__empty {
+  padding: var(--space-8) var(--space-4);
 }
 
-.activity-column {
-  background: white;
-  border-radius: 4px;
-  padding: 1.75rem;
-  box-shadow: var(--shadow-soft);
-  border: 1px solid rgba(220, 214, 247, 0.3);
-}
-
-.column-header {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-md);
-  margin-bottom: var(--spacing-lg);
-  padding-bottom: var(--spacing-md);
-  border-bottom: 1px solid rgba(220, 214, 247, 0.3);
-}
-
-.column-header-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 4px;
-  background: var(--premium-lavender-light);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--premium-navy);
-  flex-shrink: 0;
-}
-
-.column-title {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--premium-navy);
+.recent-activity__list {
+  list-style: none;
   margin: 0;
+  padding: 0;
 }
 
-/* Activity List */
-.activity-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.activity-item {
+.recent-activity__item {
   display: flex;
   align-items: center;
-  gap: var(--spacing-md);
-  padding: 1rem;
-  background: var(--premium-cream);
-  border-radius: 4px;
-  transition: all var(--transition-fast);
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-border);
 }
 
-.activity-item:hover {
-  background: var(--premium-lavender-light);
+.recent-activity__item:first-child {
+  border-top: 0;
+  padding-top: 0;
 }
 
-.activity-item-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-sm);
-  background: white;
-  display: flex;
+.recent-activity__icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-  box-shadow: var(--shadow-soft);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
 }
 
-.activity-emoji {
-  font-size: 1.25rem;
-}
-
-.activity-item-content {
+.recent-activity__body {
   flex: 1;
   min-width: 0;
 }
 
-.activity-item-title {
-  font-size: 0.875rem;
-  color: var(--premium-navy);
-  margin: 0 0 0.125rem 0;
-  text-transform: capitalize;
+.recent-activity__title {
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--color-text);
 }
 
-.activity-item-note {
-  font-size: 0.75rem;
-  color: var(--premium-gray);
-  margin: 0 0 0.25rem 0;
+.recent-activity__note {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.activity-item-time {
-  font-size: 0.6875rem;
-  color: var(--premium-gray-light);
-  font-weight: 500;
-}
-
-.activity-check {
-  color: var(--premium-mint);
+.recent-activity__time {
   flex-shrink: 0;
-}
-
-
-/* Loading & Empty */
-.activity-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-}
-
-.activity-spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid var(--premium-lavender-light);
-  border-top-color: var(--premium-purple);
-  border-radius: 50%;
-  animation: activitySpin 0.8s linear infinite;
-}
-
-@keyframes activitySpin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.activity-empty {
-  text-align: center;
-  padding: 2rem;
-}
-
-.activity-empty p {
-  font-size: 0.9375rem;
-  color: var(--premium-gray);
-  margin: 0;
-}
-
-/* Responsive */
-@media (max-width: 1024px) {
-  .activity-columns {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 480px) {
-  .activity-column {
-    padding: 1.25rem;
-  }
-
-  .column-title {
-    font-size: 1.125rem;
-  }
-}
-
-
-/* Empty State */
-.empty-state-activity {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: var(--spacing-3xl) var(--spacing-lg);
-  text-align: center;
-}
-
-.empty-state-activity .empty-icon {
-  color: var(--premium-lavender);
-  opacity: 0.5;
-  margin-bottom: var(--spacing-md);
-}
-
-.empty-state-activity .empty-text {
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: var(--premium-navy);
-  margin: 0 0 var(--spacing-xs) 0;
-}
-
-.empty-state-activity .empty-subtext {
-  font-size: 0.9375rem;
-  color: var(--premium-gray);
-  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
 }

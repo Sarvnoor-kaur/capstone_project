@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import {
   Search,
   User,
-  Settings,
+  Lock,
   LogOut,
   ChevronDown,
   Menu,
@@ -13,11 +13,40 @@ import {
 } from "lucide-react";
 import "./PremiumTopbar.css";
 
+const getInitials = (name = "") =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("") || "U";
+
+const formatRole = (role) =>
+  role ? role.charAt(0).toUpperCase() + role.slice(1) : "Student";
+
 const PremiumTopbar = ({ toggleSidebar, sidebarOpen = true }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const menuRef = useRef(null);
+
+  // Close the account menu on outside click or Escape.
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onPointer = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) setMenuOpen(false);
+    };
+    const onKey = (event) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   const handleLogout = () => {
     logout();
@@ -30,104 +59,94 @@ const PremiumTopbar = ({ toggleSidebar, sidebarOpen = true }) => {
     navigate(query ? `/resources?search=${encodeURIComponent(query)}` : "/resources");
   };
 
+  const go = (path) => {
+    navigate(path);
+    setMenuOpen(false);
+  };
+
   return (
-    <header className="premium-topbar">
-      <div className="topbar-left">
-        {/* Sidebar Toggle - ALWAYS visible on desktop and mobile */}
+    <header className="topbar">
+      <div className="topbar__left">
         <button
-          className="topbar-sidebar-toggle-btn"
+          type="button"
+          className="icon-button topbar__toggle"
           onClick={toggleSidebar}
-          aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-          title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+          aria-label={sidebarOpen ? "Collapse navigation" : "Expand navigation"}
+          title={sidebarOpen ? "Collapse navigation" : "Expand navigation"}
         >
-          {sidebarOpen ? <PanelLeftClose size={20} /> : <PanelLeftOpen size={20} />}
+          <span className="topbar__toggle-desktop">
+            {sidebarOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
+          </span>
+          <span className="topbar__toggle-mobile">
+            <Menu size={18} />
+          </span>
         </button>
 
-        {/* Search Bar */}
-        <form className="topbar-search" onSubmit={handleSearch}>
-          <Search className="search-icon" size={20} />
+        <form className="topbar__search" onSubmit={handleSearch} role="search">
+          <Search className="topbar__search-icon" size={16} aria-hidden="true" />
           <input
-            type="text"
-            placeholder="Search resources..."
+            type="search"
+            placeholder="Search resources"
             aria-label="Search resources"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="search-input"
           />
         </form>
       </div>
 
-      <div className="topbar-right">
-        {/* User Profile */}
-        <div className="topbar-profile">
-          <button
-            className="profile-trigger"
-            onClick={() => setShowProfileMenu(!showProfileMenu)}
-          >
-            <div className="profile-avatar">
-              <User size={18} />
-            </div>
-            <div className="profile-info">
-              <p className="profile-name">{user?.name || "User"}</p>
-              <p className="profile-role">{user?.role || "Student"}</p>
-            </div>
-            <ChevronDown
-              size={16}
-              className={`profile-chevron ${showProfileMenu ? "open" : ""}`}
-            />
-          </button>
+      <div className="topbar__right" ref={menuRef}>
+        <button
+          type="button"
+          className="account-trigger"
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+        >
+          <span className="avatar" aria-hidden="true">
+            {getInitials(user?.name)}
+          </span>
+          <span className="account-trigger__text">
+            <span className="account-trigger__name">{user?.name || "User"}</span>
+            <span className="account-trigger__role">{formatRole(user?.role)}</span>
+          </span>
+          <ChevronDown
+            size={16}
+            className={`account-trigger__chevron ${menuOpen ? "is-open" : ""}`}
+            aria-hidden="true"
+          />
+        </button>
 
-          {/* Profile Dropdown */}
-          {showProfileMenu && (
-            <>
-              <div
-                className="profile-menu-overlay"
-                onClick={() => setShowProfileMenu(false)}
-              />
-              <div className="profile-menu">
-                <div className="profile-menu-header">
-                  <div className="profile-avatar large">
-                    <User size={24} />
-                  </div>
-                  <div>
-                    <p className="profile-menu-name">{user?.name}</p>
-                    <p className="profile-menu-email">{user?.email}</p>
-                  </div>
-                </div>
-                <div className="profile-menu-divider" />
-                {user?.role === "student" && (
-                  <button
-                    className="profile-menu-item"
-                    onClick={() => {
-                      navigate("/profile");
-                      setShowProfileMenu(false);
-                    }}
-                  >
-                    <User size={18} />
-                    <span>My Profile</span>
-                  </button>
-                )}
-                {user?.role === "student" && (
-                  <button
-                    className="profile-menu-item"
-                    onClick={() => {
-                      navigate("/privacy");
-                      setShowProfileMenu(false);
-                    }}
-                  >
-                    <Settings size={18} />
-                    <span>Privacy Settings</span>
-                  </button>
-                )}
-                <div className="profile-menu-divider" />
-                <button className="profile-menu-item logout" onClick={handleLogout}>
-                  <LogOut size={18} />
-                  <span>Logout</span>
+        {menuOpen && (
+          <div className="account-menu" role="menu">
+            <div className="account-menu__header">
+              <p className="account-menu__name">{user?.name}</p>
+              <p className="account-menu__email">{user?.email}</p>
+            </div>
+            {user?.role === "student" && (
+              <div className="account-menu__group">
+                <button type="button" role="menuitem" className="account-menu__item" onClick={() => go("/profile")}>
+                  <User size={16} />
+                  <span>Profile</span>
+                </button>
+                <button type="button" role="menuitem" className="account-menu__item" onClick={() => go("/privacy")}>
+                  <Lock size={16} />
+                  <span>Privacy settings</span>
                 </button>
               </div>
-            </>
-          )}
-        </div>
+            )}
+            <div className="account-menu__group">
+              <button
+                type="button"
+                role="menuitem"
+                className="account-menu__item account-menu__item--danger"
+                onClick={handleLogout}
+              >
+                <LogOut size={16} />
+                <span>Sign out</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </header>
   );
