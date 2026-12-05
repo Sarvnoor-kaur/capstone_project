@@ -26,15 +26,15 @@ test("appointment slots exclude past times, weekends, and invalid dates", () => 
   assert.deepEqual(getAppointmentSlotsForDate("2026-02-31", { now }), []);
 });
 
-test("in-person appointment slots have a unique partial database index", () => {
+test("booked slots are unique across in-person sessions and calls", () => {
   const slotIndex = SupportRequest.schema
     .indexes()
     .find(([fields]) => fields.appointmentSlot === 1);
 
   assert.ok(slotIndex);
   assert.equal(slotIndex[1].unique, true);
+  // No preferredMode in the filter: a call and an in-person session can't share a slot.
   assert.deepEqual(slotIndex[1].partialFilterExpression, {
-    preferredMode: "in_person",
     appointmentSlot: { $type: "string" },
   });
 });

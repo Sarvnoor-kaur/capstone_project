@@ -1,9 +1,17 @@
 import express from "express";
-import SupportRequest from "../models/SupportRequest.js";
+import mongoose from "mongoose";
+import SupportRequest, { SCHEDULED_MODES } from "../models/SupportRequest.js";
 import { protect, requireRole } from "../middleware/authMiddleware.js";
-import { getAppointmentSlotsForDate } from "../services/appointmentSlots.js";
+import {
+  getAppointmentSlotsForDate,
+  SLOT_INTERVAL_MINUTES,
+} from "../services/appointmentSlots.js";
+import { googleMeetClient, GoogleMeetError } from "../services/googleMeetService.js";
 
 const router = express.Router();
+
+const withPeople = (query) =>
+  query.populate("student", "name email").populate("acceptedBy", "name");
 
 router.get("/slots", protect, requireRole(["student"]), async (req, res) => {
   const { date } = req.query;
@@ -19,8 +27,8 @@ router.get("/slots", protect, requireRole(["student"]), async (req, res) => {
 
   try {
     const slots = getAppointmentSlotsForDate(date, { timezoneOffset });
+    // In-person sessions and calls share the same counselor time.
     const bookedSlots = await SupportRequest.find({
-      preferredMode: "in_person",
       appointmentSlot: { $in: slots },
     }).distinct("appointmentSlot");
 
@@ -38,7 +46,7 @@ router.post("/", protect, requireRole(["student"]), async (req, res) => {
     const { topic, preferredMode = "email", description } = req.body;
     let appointmentSlot;
 
-    if (preferredMode === "in_person") {
+    if (SCHEDULED_MODES.includes(preferredMode)) {
       if (typeof req.body.appointmentSlot !== "string") {
         return res.status(400).json({
           message: "Choose an available appointment slot",
@@ -71,10 +79,7 @@ router.post("/", protect, requireRole(["student"]), async (req, res) => {
         return res.status(400).json({ message: "Invalid appointment slot" });
       }
 
-      const alreadyBooked = await SupportRequest.exists({
-        preferredMode: "in_person",
-        appointmentSlot,
-      });
+      const alreadyBooked = await SupportRequest.exists({ appointmentSlot });
       if (alreadyBooked) {
         return res.status(409).json({
           message: "That appointment slot has just been booked. Choose another.",
@@ -107,9 +112,9 @@ router.post("/", protect, requireRole(["student"]), async (req, res) => {
 
 router.get("/my", protect, requireRole(["student"]), async (req, res) => {
   try {
-    const requests = await SupportRequest.find({ student: req.user._id }).sort({
-      createdAt: -1,
-    });
+    const requests = await SupportRequest.find({ student: req.user._id })
+      .sort({ createdAt: -1 })
+      .populate("acceptedBy", "name");
     res.json(requests);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -121,9 +126,9 @@ router.get("/", protect, requireRole(["counselor"]), async (req, res) => {
   try {
     const { status } = req.query;
     const filter = status ? { status } : {};
-    const requests = await SupportRequest.find(filter)
-      .sort({ createdAt: -1 })
-      .populate("student", "name email");
+    const requests = await withPeople(
+      SupportRequest.find(filter).sort({ createdAt: -1 })
+    );
     res.json(requests);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -134,11 +139,13 @@ router.get("/", protect, requireRole(["counselor"]), async (req, res) => {
 router.put("/:id", protect, requireRole(["counselor"]), async (req, res) => {
   try {
     const { status, counselorNote } = req.body;
-    const supportRequest = await SupportRequest.findByIdAndUpdate(
-      req.params.id,
-      { status, counselorNote },
-      { new: true }
-    ).populate("student", "name email");
+    const supportRequest = await withPeople(
+      SupportRequest.findByIdAndUpdate(
+        req.params.id,
+        { status, counselorNote },
+        { new: true }
+      )
+    );
 
     if (!supportRequest) {
       return res.status(404).json({ message: "Support request not found" });
@@ -148,5 +155,103 @@ router.put("/:id", protect, requireRole(["counselor"]), async (req, res) => {
     res.status(400).json({ message: "Error updating support request" });
   }
 });
+
+/**
+ * A counselor accepts a call request: a Google Meet is scheduled for the
+ * booked slot, and the link is saved so both the student and counselors see it.
+ * An optional `counselorNote` in the body is saved with it.
+ */
+router.post(
+  "/:id/accept",
+  protect,
+  requireRole(["counselor"]),
+  async (req, res) => {
+    try {
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({ message: "Invalid support request ID" });
+      }
+
+      const supportRequest = await withPeople(
+        SupportRequest.findById(req.params.id)
+      );
+      if (!supportRequest) {
+        return res.status(404).json({ message: "Support request not found" });
+      }
+      if (supportRequest.meetLink) {
+        // Already accepted (possibly by another counselor): return it as is.
+        return res.json(supportRequest);
+      }
+      if (supportRequest.preferredMode !== "call") {
+        return res
+          .status(400)
+          .json({ message: "Only call requests get a Google Meet link." });
+      }
+      if (supportRequest.status === "closed") {
+        return res.status(400).json({ message: "This request is closed." });
+      }
+      if (!supportRequest.appointmentSlot) {
+        return res.status(400).json({
+          message:
+            "This call request has no session time, so a meeting can't be scheduled. Ask the student to send a new request and choose a time.",
+        });
+      }
+
+      const start = new Date(supportRequest.appointmentSlot);
+      const sessionEnd = start.getTime() + SLOT_INTERVAL_MINUTES * 60 * 1000;
+      if (sessionEnd <= Date.now()) {
+        return res
+          .status(400)
+          .json({ message: "This session time has already passed." });
+      }
+
+      const meeting = await googleMeetClient.createMeeting({
+        requestId: `mentovya-${supportRequest._id}-${Date.now()}`,
+        start,
+        durationMinutes: SLOT_INTERVAL_MINUTES,
+        attendees: [supportRequest.student?.email, req.user.email],
+        summary: "Mentovya counseling call",
+        description:
+          "Counseling call booked through Mentovya. Join with the Google Meet link at the scheduled time.",
+      });
+
+      const { counselorNote } = req.body || {};
+      const accepted = await withPeople(
+        SupportRequest.findOneAndUpdate(
+          { _id: supportRequest._id, meetLink: { $exists: false } },
+          {
+            $set: {
+              meetLink: meeting.meetLink,
+              calendarEventId: meeting.eventId,
+              acceptedBy: req.user._id,
+              acceptedAt: new Date(),
+              status: "in_progress",
+              ...(typeof counselorNote === "string" ? { counselorNote } : {}),
+            },
+          },
+          { new: true }
+        )
+      );
+
+      if (!accepted) {
+        // Another counselor accepted at the same moment; keep their meeting.
+        await googleMeetClient.deleteMeeting(meeting.eventId).catch(() => {});
+        return res.json(
+          await withPeople(SupportRequest.findById(supportRequest._id))
+        );
+      }
+
+      res.json(accepted);
+    } catch (err) {
+      if (err instanceof GoogleMeetError) {
+        console.error("Google Meet creation failed:", err.code, err.message);
+        return res
+          .status(err.status)
+          .json({ message: err.message, code: err.code });
+      }
+      console.error("Failed to accept support request:", err);
+      res.status(500).json({ message: "Couldn't accept the request. Please try again." });
+    }
+  }
+);
 
 export default router;

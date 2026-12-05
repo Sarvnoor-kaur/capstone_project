@@ -17,6 +17,8 @@ import journalRoutes from "./routes/journalRoutes.js";
 
 // Import seed function
 import { seedAssessments } from "./seed.js";
+import SupportRequest from "./models/SupportRequest.js";
+import { ensureSupportRequestIndexes } from "./services/supportIndexMigration.js";
 
 dotenv.config();
 const app = express();
@@ -36,6 +38,14 @@ mongoose
       console.log("✅ Assessment seeding completed");
     } catch (error) {
       console.error("⚠️ Assessment seeding failed:", error.message);
+    }
+
+    // Calls and in-person sessions share appointment slots; make sure the
+    // database enforces that, replacing the older in-person-only index.
+    try {
+      await ensureSupportRequestIndexes(SupportRequest);
+    } catch (error) {
+      console.error("⚠️ Support request index update failed:", error.message);
     }
   })
   .catch((err) => console.error("MongoDB connection error:", err));

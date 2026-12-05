@@ -13,6 +13,9 @@ const TOPICS = ["Exam stress", "Relationship", "Family", "Anxiety", "Depression"
 
 const EMPTY_FORM = { topic: "", preferredMode: "email", description: "", appointmentSlot: "" };
 
+// Contact modes where the student books a 30-minute session slot.
+const SCHEDULED_MODES = ["in_person", "call"];
+
 const SupportRequestForm = ({ onRequestSubmit }) => {
   const [timezoneOffset] = useState(() => new Date().getTimezoneOffset());
   const [formData, setFormData] = useState(EMPTY_FORM);
@@ -24,10 +27,10 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
 
-  const inPerson = formData.preferredMode === "in_person";
+  const needsSlot = SCHEDULED_MODES.includes(formData.preferredMode);
 
   useEffect(() => {
-    if (!inPerson || !appointmentDate) {
+    if (!needsSlot || !appointmentDate) {
       setAvailableSlots([]);
       setSlotsError("");
       setSlotsLoading(false);
@@ -52,7 +55,7 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
     return () => {
       active = false;
     };
-  }, [appointmentDate, inPerson, timezoneOffset]);
+  }, [appointmentDate, needsSlot, timezoneOffset]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -75,7 +78,7 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
         topic: formData.topic,
         preferredMode: formData.preferredMode,
         description: formData.description,
-        ...(inPerson ? { appointmentSlot: formData.appointmentSlot, timezoneOffset } : {}),
+        ...(needsSlot ? { appointmentSlot: formData.appointmentSlot, timezoneOffset } : {}),
       });
       setSuccess(true);
       setFormData(EMPTY_FORM);
@@ -147,8 +150,14 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
         </div>
       </fieldset>
 
-      {inPerson && (
+      {needsSlot && (
         <div className="support-booking">
+          {formData.preferredMode === "call" && (
+            <p className="form-hint support-booking__note">
+              Calls take place on Google Meet. Once a counselor accepts your request, the meeting
+              link appears under Your requests.
+            </p>
+          )}
           <div className="form-group">
             <label htmlFor="appointmentDate" className="form-label">
               Session date
@@ -224,7 +233,7 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
         <button
           type="submit"
           className="btn btn-primary"
-          disabled={loading || slotsLoading || (inPerson && !formData.appointmentSlot)}
+          disabled={loading || slotsLoading || (needsSlot && !formData.appointmentSlot)}
         >
           {loading ? "Sending…" : "Send request"}
         </button>

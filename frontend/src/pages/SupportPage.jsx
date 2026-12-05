@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { MessageSquare, CalendarClock, AlertTriangle } from "lucide-react";
+import { MessageSquare, CalendarClock, AlertTriangle, Clock3 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import axios from "../api/axiosClient";
 import PageHeader from "../components/ui/PageHeader";
 import SupportRequestForm from "../components/SupportRequestForm";
+import MeetLinkPanel from "../components/MeetLinkPanel";
 import { CONTACT_MODES } from "../constants/contactModes";
 import { formatAppointmentSlot } from "../utils/formatAppointmentSlot";
 import "./SupportPage.css";
@@ -21,6 +22,8 @@ const RequestItem = ({ request }) => {
   const status = STATUS[request.status] || { label: request.status, tone: "info" };
   const mode = CONTACT_MODES.find((m) => m.value === request.preferredMode);
   const ModeIcon = mode?.icon;
+  const awaitingMeetLink =
+    request.preferredMode === "call" && request.appointmentSlot && !request.meetLink && request.status !== "closed";
 
   return (
     <li className="support-item">
@@ -56,6 +59,15 @@ const RequestItem = ({ request }) => {
           <p className="support-item__note-label">Counselor response</p>
           <p>{request.counselorNote}</p>
         </div>
+      )}
+
+      {request.meetLink && <MeetLinkPanel request={request} viewer="student" />}
+
+      {awaitingMeetLink && (
+        <p className="support-item__pending">
+          <Clock3 size={14} aria-hidden="true" />
+          Waiting for a counselor to accept. Your Google Meet link will appear here.
+        </p>
       )}
     </li>
   );
@@ -134,11 +146,11 @@ const SupportPage = () => {
               </li>
               <li>
                 <strong>They get in touch.</strong>
-                <span>By email, phone, or at the session time you booked.</span>
+                <span>By email, phone, at the session time you booked, or on Google Meet for a video call.</span>
               </li>
               <li>
                 <strong>Follow along here.</strong>
-                <span>Any response from your counselor appears under Your requests.</span>
+                <span>Any response from your counselor, and the Google Meet link for an accepted call, appears under Your requests.</span>
               </li>
             </ol>
           </div>

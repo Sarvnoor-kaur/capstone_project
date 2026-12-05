@@ -9,6 +9,7 @@ import {
   ArrowUpRight,
   RefreshCw,
   Lock,
+  Video,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import axios from "../api/axiosClient";
@@ -17,6 +18,7 @@ import StatTile from "../components/ui/StatTile";
 import Modal from "../components/ui/Modal";
 import { useToast } from "../components/ui/Toast";
 import ResourceForm from "../components/ResourceForm";
+import MeetLinkPanel from "../components/MeetLinkPanel";
 import { CONTACT_MODES } from "../constants/contactModes";
 import { formatAppointmentSlot } from "../utils/formatAppointmentSlot";
 import { getMood } from "../theme/chartTheme";
@@ -62,19 +64,33 @@ const MoodLabel = ({ value }) => {
 };
 
 /** One support request with its reply box and status actions. */
-const RequestCard = ({ request, onUpdate }) => {
+const RequestCard = ({ request, onUpdate, onAccept }) => {
   const [note, setNote] = useState(request.counselorNote || "");
   const [saving, setSaving] = useState(null);
+  const [acceptError, setAcceptError] = useState("");
   const status = STATUS[request.status] || STATUS.open;
   const mode = CONTACT_MODES.find((m) => m.value === request.preferredMode);
   const ModeIcon = mode?.icon;
   const noteId = `note-${request._id}`;
   const noteChanged = note !== (request.counselorNote || "");
+  // A booked call is accepted by creating its Google Meet, not by "Mark in progress".
+  const canAccept =
+    request.preferredMode === "call" && Boolean(request.appointmentSlot) && !request.meetLink && request.status !== "closed";
 
   const update = async (nextStatus, action) => {
     setSaving(action);
+    setAcceptError("");
     await onUpdate(request, nextStatus, note);
     setSaving(null);
+  };
+
+  const accept = async () => {
+    setSaving("accept");
+    setAcceptError("");
+    // Sends an unsaved reply along, since the card is replaced once the call is accepted.
+    const error = await onAccept(request, noteChanged ? note : undefined);
+    setSaving(null);
+    if (error) setAcceptError(error);
   };
 
   return (
@@ -117,6 +133,14 @@ const RequestCard = ({ request, onUpdate }) => {
         )}
       </div>
 
+      {request.meetLink && <MeetLinkPanel request={request} viewer="counselor" />}
+
+      {request.preferredMode === "call" && !request.appointmentSlot && (
+        <p className="form-hint">
+          This call request was sent without a session time, so a Google Meet link can't be scheduled for it.
+        </p>
+      )}
+
       <div className="request-card__reply">
         <label htmlFor={noteId} className="form-label">
           Response to student
@@ -143,7 +167,7 @@ const RequestCard = ({ request, onUpdate }) => {
             {saving === "save" ? "Saving…" : "Save response"}
           </button>
         )}
-        {request.status === "open" && (
+        {request.status === "open" && !canAccept && (
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -154,10 +178,16 @@ const RequestCard = ({ request, onUpdate }) => {
             {saving === "progress" ? "Updating…" : "Mark in progress"}
           </button>
         )}
+        {canAccept && (
+          <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(saving)} onClick={accept}>
+            <Video size={14} aria-hidden="true" />
+            {saving === "accept" ? "Creating Meet link…" : "Accept & create Meet link"}
+          </button>
+        )}
         {request.status !== "closed" ? (
           <button
             type="button"
-            className="btn btn-primary btn-sm"
+            className={`btn ${canAccept ? "btn-secondary" : "btn-primary"} btn-sm`}
             disabled={Boolean(saving)}
             onClick={() => update("closed", "close")}
           >
@@ -174,6 +204,12 @@ const RequestCard = ({ request, onUpdate }) => {
           </button>
         )}
       </div>
+
+      {acceptError && (
+        <div className="alert alert-danger" role="alert">
+          {acceptError}
+        </div>
+      )}
     </li>
   );
 };
@@ -284,6 +320,21 @@ const CounselorDashboardPage = () => {
     } catch (err) {
       console.error("Failed to update request status", err);
       showToast("The request couldn't be updated. Please try again.", "error");
+    }
+  };
+
+  // Accepting a call creates its Google Meet for the booked slot. Returns an error message on failure.
+  const handleAccept = async (request, counselorNote) => {
+    try {
+      const response = await axios.post(`/support/${request._id}/accept`, { counselorNote });
+      setRequests((prev) => prev.map((r) => (r._id === request._id ? response.data : r)));
+      showToast(
+        filterStatus === "open" ? "Call accepted. Its Google Meet link is under In progress." : "Call accepted"
+      );
+      return "";
+    } catch (err) {
+      console.error("Failed to accept call request", err);
+      return err.response?.data?.message || "The Google Meet link couldn't be created. Please try again.";
     }
   };
 
@@ -424,7 +475,12 @@ const CounselorDashboardPage = () => {
             <ul className="request-list">
               {visibleRequests.map((request) => (
                 // Keyed on updatedAt so the reply box resets to the saved note after an update.
-                <RequestCard key={`${request._id}:${request.updatedAt}`} request={request} onUpdate={handleUpdate} />
+                <RequestCard
+                  key={`${request._id}:${request.updatedAt}`}
+                  request={request}
+                  onUpdate={handleUpdate}
+                  onAccept={handleAccept}
+                />
               ))}
             </ul>
           )}
