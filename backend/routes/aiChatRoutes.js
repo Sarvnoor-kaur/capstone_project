@@ -2,9 +2,23 @@ import express from "express";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { protect, requireRole } from "../middleware/authMiddleware.js";
 import { aiServiceClient } from "../services/aiServiceClient.js";
+import { hasConsent } from "../services/consentService.js";
 
 const router = express.Router();
-router.use(protect, requireRole(["student"]));
+
+export const requireAiConsent = async (req, res, next) => {
+  const accepted = await hasConsent(req.user._id, "ai_interaction");
+  if (!accepted) {
+    return res.status(403).json({
+      code: "CONSENT_REQUIRED",
+      consentType: "ai_interaction",
+      message: "AI Chat Processing consent is required to use the AI companion.",
+    });
+  }
+  return next();
+};
+
+router.use(protect, requireRole(["student"]), requireAiConsent);
 
 const SYSTEM_PROMPT = `You are a compassionate mental health support AI assistant for students in higher education. Your role is to provide:
 
