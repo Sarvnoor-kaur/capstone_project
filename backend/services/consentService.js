@@ -185,13 +185,13 @@ export const hasRequiredConsents = async (userId) => {
       .filter(([_, def]) => def.required)
       .map(([type, _]) => type);
 
-    const consents = await Consent.find({
+    const acceptedTypes = await Consent.distinct("consentType", {
       userId,
       consentType: { $in: requiredTypes },
       isAccepted: true,
     });
 
-    return consents.length === requiredTypes.length;
+    return requiredTypes.every((type) => acceptedTypes.includes(type));
   } catch (error) {
     return false;
   }
@@ -200,13 +200,14 @@ export const hasRequiredConsents = async (userId) => {
 // Check if user has specific consent
 export const hasConsent = async (userId, consentType) => {
   try {
-    const consent = await Consent.findOne({
+    const latestConsent = await Consent.findOne({
       userId,
       consentType,
-      isAccepted: true,
-    }).sort({ createdAt: -1 });
+    })
+      .sort({ createdAt: -1 })
+      .lean();
 
-    return !!consent;
+    return Boolean(latestConsent?.isAccepted);
   } catch (error) {
     return false;
   }
