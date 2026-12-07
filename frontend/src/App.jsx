@@ -27,6 +27,7 @@ import AssessmentHistoryPage from "./pages/AssessmentHistoryPage";
 import BreathingExercisePage from "./pages/BreathingExercisePage";
 import AnalyticsPage from "./pages/AnalyticsPage";
 import JournalPage from "./pages/JournalPage";
+import FaqPage from "./pages/FaqPage";
 
 import PremiumLayout from "./components/layout/PremiumLayout";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -87,6 +88,32 @@ const PublicRoute = ({ children }) => {
   return children;
 };
 
+// Accessible to everyone; wraps with PremiumLayout when signed in.
+const AdaptiveFaqRoute = () => {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) {
+    return (
+      <div className="loading-screen">
+        <div className="loading-spinner"></div>
+      </div>
+    );
+  }
+
+  if (user) {
+    return (
+      <PremiumLayout>
+        <ErrorBoundary key={location.pathname}>
+          <FaqPage isEmbedded />
+        </ErrorBoundary>
+      </PremiumLayout>
+    );
+  }
+
+  return <FaqPage isEmbedded={false} />;
+};
+
 function App() {
   return (
     <AuthProvider>
@@ -118,6 +145,7 @@ function App() {
                 </PublicRoute>
               }
             />
+            <Route path="/faq" element={<AdaptiveFaqRoute />} />
 
             {/* Protected routes with premium wellness layout */}
             <Route

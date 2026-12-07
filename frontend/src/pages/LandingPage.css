@@ -672,6 +672,16 @@
   color: var(--color-text-muted);
 }
 
+.landing-footer__link {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.landing-footer__link:hover {
+  color: var(--color-primary);
+}
+
 .landing-footer__copy {
   font-size: var(--text-sm);
   color: var(--color-text-muted);

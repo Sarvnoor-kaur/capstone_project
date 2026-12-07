@@ -14,6 +14,7 @@ import {
   Lock,
   Users,
   X,
+  HelpCircle,
 } from "lucide-react";
 import "./PremiumSidebar.css";
 
@@ -38,6 +39,7 @@ const STUDENT_NAV = [
       { path: "/ai-chat", label: "AI companion", icon: MessageCircle },
       { path: "/resources", label: "Resources", icon: BookOpen },
       { path: "/support", label: "Talk to a counselor", icon: LifeBuoy },
+      { path: "/faq", label: "FAQ", icon: HelpCircle },
     ],
   },
   {
@@ -56,6 +58,7 @@ const COUNSELOR_NAV = [
     items: [
       { path: "/admin", label: "Counselor hub", icon: Users },
       { path: "/resources", label: "Resources", icon: BookOpen },
+      { path: "/faq", label: "FAQ", icon: HelpCircle },
     ],
   },
 ];
