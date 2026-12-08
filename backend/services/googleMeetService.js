@@ -1,27 +1,15 @@
 /**
  * Creates Google Meet links by adding an event with a Meet conference to a
  * Google Calendar. One Google account (the counseling team's) is used for every
- * meeting: its OAuth refresh token lives in .env and is obtained once with
- * `npm run google:auth`. See docs/google-meet-setup.md.
+ * meeting; its sign-in is shared with Gmail (see googleAccessToken.js and
+ * docs/google-meet-setup.md).
  *
- * Required env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN
  * Optional env: GOOGLE_CALENDAR_ID (default "primary"),
  *               GOOGLE_SEND_INVITES ("true" to have Google email the invite)
  */
+import { createGoogleAuth, googleAuth, GoogleApiError } from "./googleAccessToken.js";
 
-const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const CALENDAR_API = "https://www.googleapis.com/calendar/v3";
-
-export const GOOGLE_CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
-
-export class GoogleMeetError extends Error {
-  constructor(message, { code = "GOOGLE_MEET_ERROR", status = 502 } = {}) {
-    super(message);
-    this.name = "GoogleMeetError";
-    this.code = code;
-    this.status = status;
-  }
-}
 
 const meetLinkOf = (event) =>
   event?.hangoutLink ||
@@ -30,85 +18,26 @@ const meetLinkOf = (event) =>
 
 export const createGoogleMeetClient = ({
   env = process.env,
-  fetchImpl = (...args) => globalThis.fetch(...args),
-  now = () => Date.now(),
+  fetchImpl,
+  now,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  auth = createGoogleAuth({ env, fetchImpl, now }),
 } = {}) => {
-  let cachedToken = null;
-
   const config = () => ({
-    clientId: env.GOOGLE_CLIENT_ID?.trim(),
-    clientSecret: env.GOOGLE_CLIENT_SECRET?.trim(),
-    refreshToken: env.GOOGLE_REFRESH_TOKEN?.trim(),
     calendarId: env.GOOGLE_CALENDAR_ID?.trim() || "primary",
     sendInvites: env.GOOGLE_SEND_INVITES === "true",
   });
 
-  const isConfigured = () => {
-    const { clientId, clientSecret, refreshToken } = config();
-    return Boolean(clientId && clientSecret && refreshToken);
-  };
-
-  const send = async (url, options) => {
-    try {
-      return await fetchImpl(url, options);
-    } catch {
-      throw new GoogleMeetError("Couldn't reach Google. Check the server's internet connection and try again.", {
-        code: "GOOGLE_UNREACHABLE",
-      });
-    }
-  };
-
-  const getAccessToken = async () => {
-    if (cachedToken && cachedToken.expiresAt - 60_000 > now()) {
-      return cachedToken.value;
-    }
-
-    const { clientId, clientSecret, refreshToken } = config();
-    const response = await send(TOKEN_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        client_id: clientId,
-        client_secret: clientSecret,
-        refresh_token: refreshToken,
-        grant_type: "refresh_token",
-      }).toString(),
-    });
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok || !data.access_token) {
-      if (data.error === "invalid_grant") {
-        throw new GoogleMeetError(
-          "The server's Google sign-in has expired or was revoked. Run `npm run google:auth` in the backend folder and update GOOGLE_REFRESH_TOKEN.",
-          { code: "GOOGLE_AUTH_EXPIRED" }
-        );
-      }
-      if (data.error === "invalid_client" || data.error === "unauthorized_client") {
-        throw new GoogleMeetError("The Google client ID or secret in the server settings is wrong.", {
-          code: "GOOGLE_AUTH_INVALID_CLIENT",
-        });
-      }
-      throw new GoogleMeetError(`Google sign-in failed (${data.error || `HTTP ${response.status}`}).`, {
-        code: "GOOGLE_AUTH_FAILED",
-      });
-    }
-
-    cachedToken = {
-      value: data.access_token,
-      expiresAt: now() + (Number(data.expires_in) || 3600) * 1000,
-    };
-    return cachedToken.value;
-  };
+  const { isConfigured } = auth;
 
   const calendarRequest = async (path, { method = "GET", query, body } = {}) => {
-    const token = await getAccessToken();
+    const token = await auth.getAccessToken();
     const url = new URL(`${CALENDAR_API}/calendars/${encodeURIComponent(config().calendarId)}${path}`);
     for (const [key, value] of Object.entries(query || {})) {
       url.searchParams.set(key, value);
     }
 
-    const response = await send(url.toString(), {
+    const response = await auth.send(url.toString(), {
       method,
       headers: {
         Authorization: `Bearer ${token}`,
@@ -120,10 +49,10 @@ export const createGoogleMeetClient = ({
 
     if (!response.ok) {
       if (response.status === 401) {
-        cachedToken = null;
+        auth.forgetAccessToken();
       }
       const reason = data?.error?.message || `HTTP ${response.status}`;
-      throw new GoogleMeetError(`Google Calendar refused the request: ${reason}`, {
+      throw new GoogleApiError(`Google Calendar refused the request: ${reason}`, {
         code: "GOOGLE_CALENDAR_ERROR",
       });
     }
@@ -151,7 +80,7 @@ export const createGoogleMeetClient = ({
     description = "",
   }) => {
     if (!isConfigured()) {
-      throw new GoogleMeetError(
+      throw new GoogleApiError(
         "Google Meet isn't set up on the server yet. Add GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REFRESH_TOKEN to backend/.env (see docs/google-meet-setup.md).",
         { code: "GOOGLE_MEET_NOT_CONFIGURED", status: 503 }
       );
@@ -159,7 +88,7 @@ export const createGoogleMeetClient = ({
 
     const startDate = new Date(start);
     if (Number.isNaN(startDate.getTime())) {
-      throw new GoogleMeetError("The session time is not a valid date.", { code: "INVALID_START", status: 400 });
+      throw new GoogleApiError("The session time is not a valid date.", { code: "INVALID_START", status: 400 });
     }
     const endDate = new Date(startDate.getTime() + durationMinutes * 60 * 1000);
 
@@ -199,7 +128,7 @@ export const createGoogleMeetClient = ({
     const meetLink = meetLinkOf(event);
     if (!meetLink) {
       await deleteMeeting(event?.id).catch(() => {});
-      throw new GoogleMeetError(
+      throw new GoogleApiError(
         "Google Calendar didn't return a Meet link. Check that Google Meet is available for the server's Google account.",
         { code: "GOOGLE_MEET_NO_LINK" }
       );
@@ -211,4 +140,4 @@ export const createGoogleMeetClient = ({
   return { isConfigured, createMeeting, deleteMeeting };
 };
 
-export const googleMeetClient = createGoogleMeetClient();
+export const googleMeetClient = createGoogleMeetClient({ auth: googleAuth });

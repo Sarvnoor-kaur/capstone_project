@@ -1,17 +1,23 @@
 import express from "express";
 import mongoose from "mongoose";
-import SupportRequest, { SCHEDULED_MODES } from "../models/SupportRequest.js";
+import SupportRequest, { SCHEDULED_MODES, MAX_EMAIL_REPLY_LENGTH } from "../models/SupportRequest.js";
 import { protect, requireRole } from "../middleware/authMiddleware.js";
 import {
   getAppointmentSlotsForDate,
   SLOT_INTERVAL_MINUTES,
 } from "../services/appointmentSlots.js";
-import { googleMeetClient, GoogleMeetError } from "../services/googleMeetService.js";
+import { googleMeetClient } from "../services/googleMeetService.js";
+import { GoogleApiError } from "../services/googleAccessToken.js";
+import { gmailClient } from "../services/gmailService.js";
+import { buildCounselorReplyEmail } from "../services/counselorReplyEmail.js";
 
 const router = express.Router();
 
 const withPeople = (query) =>
-  query.populate("student", "name email").populate("acceptedBy", "name");
+  query
+    .populate("student", "name email")
+    .populate("acceptedBy", "name")
+    .populate("emailReplies.sentBy", "name");
 
 router.get("/slots", protect, requireRole(["student"]), async (req, res) => {
   const { date } = req.query;
@@ -242,7 +248,7 @@ router.post(
 
       res.json(accepted);
     } catch (err) {
-      if (err instanceof GoogleMeetError) {
+      if (err instanceof GoogleApiError) {
         console.error("Google Meet creation failed:", err.code, err.message);
         return res
           .status(err.status)
@@ -253,5 +259,90 @@ router.post(
     }
   }
 );
+
+/**
+ * A counselor answers a request by email: the reply is sent to the student's
+ * account email from the counseling team's Gmail, saved as the counselor's
+ * response, and recorded in emailReplies.
+ */
+router.post("/:id/email", protect, requireRole(["counselor"]), async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Invalid support request ID" });
+    }
+
+    const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
+    if (!message) {
+      return res.status(400).json({ message: "Write a reply before sending it by email." });
+    }
+    if (message.length > MAX_EMAIL_REPLY_LENGTH) {
+      return res.status(400).json({
+        message: `Replies sent by email can be up to ${MAX_EMAIL_REPLY_LENGTH} characters.`,
+      });
+    }
+
+    const supportRequest = await withPeople(SupportRequest.findById(req.params.id));
+    if (!supportRequest) {
+      return res.status(404).json({ message: "Support request not found" });
+    }
+    if (supportRequest.preferredMode !== "email") {
+      return res.status(400).json({
+        message: "Only requests where the student chose email can be answered by email.",
+      });
+    }
+    if (supportRequest.status === "closed") {
+      return res.status(400).json({ message: "This request is closed. Reopen it to send an email." });
+    }
+    if (!supportRequest.student?.email) {
+      return res.status(400).json({
+        message: "This student's account was deleted, so there's no email address to send to.",
+      });
+    }
+
+    const email = buildCounselorReplyEmail({
+      studentName: supportRequest.student.name,
+      counselorName: req.user.name,
+      message,
+      appUrl: process.env.APP_URL,
+    });
+    const sent = await gmailClient.sendEmail({ to: supportRequest.student.email, ...email });
+
+    let updated;
+    try {
+      updated = await withPeople(
+        SupportRequest.findByIdAndUpdate(
+          supportRequest._id,
+          {
+            $set: { counselorNote: message, status: "in_progress" },
+            $push: {
+              emailReplies: {
+                message,
+                sentBy: req.user._id,
+                sentAt: new Date(),
+                messageId: sent.messageId,
+                redirected: sent.redirected,
+              },
+            },
+          },
+          { new: true }
+        )
+      );
+    } catch (saveError) {
+      console.error("Email sent but the support request couldn't be updated:", saveError);
+      return res.status(500).json({
+        message: "The email was sent, but it couldn't be saved here. Refresh the page before sending it again.",
+      });
+    }
+
+    res.json(updated);
+  } catch (err) {
+    if (err instanceof GoogleApiError) {
+      console.error("Sending email failed:", err.code, err.message);
+      return res.status(err.status).json({ message: err.message, code: err.code });
+    }
+    console.error("Failed to email support request reply:", err);
+    res.status(500).json({ message: "Couldn't send the email. Please try again." });
+  }
+});
 
 export default router;

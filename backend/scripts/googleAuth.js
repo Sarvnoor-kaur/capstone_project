@@ -1,10 +1,11 @@
 /**
- * One-time helper: signs in the Google account that will own the counseling
- * Google Meet calls, and prints the refresh token the server uses to create them.
+ * One-time helper: signs in the Google account that owns the counseling
+ * Google Meet calls and sends counselors' email replies, and saves the refresh
+ * token the server uses for both.
  *
  *   1. Put GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in backend/.env
  *   2. Run `npm run google:auth` in the backend folder
- *   3. Open the printed link, sign in and allow access
+ *   3. Open the printed link, sign in and allow access (calendar events and sending email)
  *   4. The refresh token is saved to backend/.env; restart the backend
  *
  * The OAuth client must be a "Desktop app" client so Google accepts the
@@ -16,7 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
-import { GOOGLE_CALENDAR_SCOPE } from "../services/googleMeetService.js";
+import { GOOGLE_SCOPES } from "../services/googleAccessToken.js";
 
 const envPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".env");
 dotenv.config({ path: envPath });
@@ -52,7 +53,7 @@ authUrl.search = new URLSearchParams({
   client_id: clientId,
   redirect_uri: redirectUri,
   response_type: "code",
-  scope: GOOGLE_CALENDAR_SCOPE,
+  scope: GOOGLE_SCOPES.join(" "),
   access_type: "offline",
   prompt: "consent",
   state,
@@ -101,7 +102,7 @@ const server = http.createServer(async (req, res) => {
     try {
       saveRefreshToken(data.refresh_token);
       console.log(`\nSigned in. GOOGLE_REFRESH_TOKEN was saved to ${envPath}`);
-      console.log("Restart the backend (Ctrl+C, then npm start) to start creating Meet links.\n");
+      console.log("Restart the backend (Ctrl+C, then npm start) to use it for Meet links and email replies.\n");
     } catch (writeError) {
       console.log(`\nSigned in, but ${envPath} couldn't be updated (${writeError.message}).`);
       console.log("Add this line to backend/.env yourself (keep it secret), then restart the backend:\n");
@@ -122,7 +123,7 @@ server.on("error", (err) => {
 });
 
 server.listen(port, "127.0.0.1", () => {
-  console.log("Open this link, sign in with the Google account that should own the counseling calls, and allow access:\n");
+  console.log("Open this link, sign in with the Google account that owns the counseling calls and email replies, and allow access:\n");
   console.log(authUrl.toString());
   console.log("\nWaiting for Google to send you back here...");
 });

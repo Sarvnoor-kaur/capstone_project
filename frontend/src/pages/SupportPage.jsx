@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { MessageSquare, CalendarClock, AlertTriangle, Clock3 } from "lucide-react";
+import { MessageSquare, CalendarClock, AlertTriangle, Clock3, Mail } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import axios from "../api/axiosClient";
 import PageHeader from "../components/ui/PageHeader";
@@ -18,12 +18,16 @@ const STATUS = {
 const formatDate = (value) =>
   new Date(value).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
+const formatDateTime = (value) =>
+  new Date(value).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
 const RequestItem = ({ request }) => {
   const status = STATUS[request.status] || { label: request.status, tone: "info" };
   const mode = CONTACT_MODES.find((m) => m.value === request.preferredMode);
   const ModeIcon = mode?.icon;
   const awaitingMeetLink =
     request.preferredMode === "call" && request.appointmentSlot && !request.meetLink && request.status !== "closed";
+  const lastEmail = request.emailReplies?.at(-1);
 
   return (
     <li className="support-item">
@@ -59,6 +63,16 @@ const RequestItem = ({ request }) => {
           <p className="support-item__note-label">Counselor response</p>
           <p>{request.counselorNote}</p>
         </div>
+      )}
+
+      {lastEmail && (
+        <p className="support-item__emailed">
+          <Mail size={14} aria-hidden="true" />
+          <span>
+            Emailed to you on <time dateTime={lastEmail.sentAt}>{formatDateTime(lastEmail.sentAt)}</time>
+            {lastEmail.redirected && " (test mode)"}
+          </span>
+        </p>
       )}
 
       {request.meetLink && <MeetLinkPanel request={request} viewer="student" />}
@@ -146,7 +160,7 @@ const SupportPage = () => {
               </li>
               <li>
                 <strong>They get in touch.</strong>
-                <span>By email, phone, at the session time you booked, or on Google Meet for a video call.</span>
+                <span>By email to your account address, at the session time you booked, or on Google Meet for a video call.</span>
               </li>
               <li>
                 <strong>Follow along here.</strong>

@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Lock,
   Video,
+  Mail,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import axios from "../api/axiosClient";
@@ -64,10 +65,10 @@ const MoodLabel = ({ value }) => {
 };
 
 /** One support request with its reply box and status actions. */
-const RequestCard = ({ request, onUpdate, onAccept }) => {
+const RequestCard = ({ request, onUpdate, onAccept, onEmail }) => {
   const [note, setNote] = useState(request.counselorNote || "");
   const [saving, setSaving] = useState(null);
-  const [acceptError, setAcceptError] = useState("");
+  const [actionError, setActionError] = useState("");
   const status = STATUS[request.status] || STATUS.open;
   const mode = CONTACT_MODES.find((m) => m.value === request.preferredMode);
   const ModeIcon = mode?.icon;
@@ -76,21 +77,32 @@ const RequestCard = ({ request, onUpdate, onAccept }) => {
   // A booked call is accepted by creating its Google Meet, not by "Mark in progress".
   const canAccept =
     request.preferredMode === "call" && Boolean(request.appointmentSlot) && !request.meetLink && request.status !== "closed";
+  // Students who chose email can get the reply in their inbox.
+  const canEmail = request.preferredMode === "email" && Boolean(request.student) && request.status !== "closed";
+  const emailReplies = [...(request.emailReplies || [])].reverse();
 
   const update = async (nextStatus, action) => {
     setSaving(action);
-    setAcceptError("");
+    setActionError("");
     await onUpdate(request, nextStatus, note);
     setSaving(null);
   };
 
   const accept = async () => {
     setSaving("accept");
-    setAcceptError("");
+    setActionError("");
     // Sends an unsaved reply along, since the card is replaced once the call is accepted.
     const error = await onAccept(request, noteChanged ? note : undefined);
     setSaving(null);
-    if (error) setAcceptError(error);
+    if (error) setActionError(error);
+  };
+
+  const email = async () => {
+    setSaving("email");
+    setActionError("");
+    const error = await onEmail(request, note);
+    setSaving(null);
+    if (error) setActionError(error);
   };
 
   return (
@@ -153,8 +165,27 @@ const RequestCard = ({ request, onUpdate, onAccept }) => {
           onChange={(e) => setNote(e.target.value)}
           placeholder="Let them know what happens next."
         />
-        <p className="form-hint">The student sees this on their Talk to a counselor page.</p>
+        <p className="form-hint">
+          {canEmail
+            ? `Send by email sends this reply to ${request.student.email} and saves it here.`
+            : "The student sees this on their Talk to a counselor page."}
+        </p>
       </div>
+
+      {emailReplies.length > 0 && (
+        <ul className="request-card__emails" aria-label="Emails sent to the student">
+          {emailReplies.map((reply, index) => (
+            <li key={`${reply.sentAt}-${index}`}>
+              <Mail size={14} aria-hidden="true" />
+              <span>
+                Emailed to student · {formatDate(reply.sentAt, true)}
+                {reply.sentBy?.name && ` · by ${reply.sentBy.name}`}
+                {reply.redirected && " · test mode: sent to the test inbox"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="request-card__actions">
         {request.status !== "closed" && (
@@ -184,10 +215,21 @@ const RequestCard = ({ request, onUpdate, onAccept }) => {
             {saving === "accept" ? "Creating Meet link…" : "Accept & create Meet link"}
           </button>
         )}
+        {canEmail && (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={Boolean(saving) || !note.trim()}
+            onClick={email}
+          >
+            <Mail size={14} aria-hidden="true" />
+            {saving === "email" ? "Sending…" : "Send by email"}
+          </button>
+        )}
         {request.status !== "closed" ? (
           <button
             type="button"
-            className={`btn ${canAccept ? "btn-secondary" : "btn-primary"} btn-sm`}
+            className={`btn ${canAccept || canEmail ? "btn-secondary" : "btn-primary"} btn-sm`}
             disabled={Boolean(saving)}
             onClick={() => update("closed", "close")}
           >
@@ -205,9 +247,9 @@ const RequestCard = ({ request, onUpdate, onAccept }) => {
         )}
       </div>
 
-      {acceptError && (
+      {actionError && (
         <div className="alert alert-danger" role="alert">
-          {acceptError}
+          {actionError}
         </div>
       )}
     </li>
@@ -335,6 +377,25 @@ const CounselorDashboardPage = () => {
     } catch (err) {
       console.error("Failed to accept call request", err);
       return err.response?.data?.message || "The Google Meet link couldn't be created. Please try again.";
+    }
+  };
+
+  // Emails the reply to the student and saves it. Returns an error message on failure.
+  const handleEmail = async (request, message) => {
+    try {
+      const response = await axios.post(`/support/${request._id}/email`, { message });
+      setRequests((prev) => prev.map((r) => (r._id === request._id ? response.data : r)));
+      const redirected = response.data.emailReplies?.at(-1)?.redirected;
+      const movedOut = filterStatus === "open" && request.status === "open";
+      showToast(
+        `${redirected ? "Reply emailed to the test inbox" : "Reply emailed to the student"}${
+          movedOut ? ". The request is now under In progress." : ""
+        }`
+      );
+      return "";
+    } catch (err) {
+      console.error("Failed to email reply", err);
+      return err.response?.data?.message || "The email couldn't be sent. Please try again.";
     }
   };
 
@@ -480,6 +541,7 @@ const CounselorDashboardPage = () => {
                   request={request}
                   onUpdate={handleUpdate}
                   onAccept={handleAccept}
+                  onEmail={handleEmail}
                 />
               ))}
             </ul>
