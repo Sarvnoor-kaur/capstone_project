@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import chat, classification, health, nope, safety, screening
+from app.api.v1.endpoints import chat, classification, emotion, health, nope, safety, screening
 
 api_router = APIRouter()
 
@@ -19,3 +19,7 @@ api_router.include_router(
 )
 api_router.include_router(screening.router, prefix="/screening", tags=["Screening"])
 api_router.include_router(chat.router, prefix="/chat", tags=["Chat Orchestration"])
+
+api_router.include_router(
+    emotion.router, prefix="/emotions", tags=["Emotion Analysis"]
+)
