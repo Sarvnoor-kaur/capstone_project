@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 import axios from "../api/axiosClient";
+import { useAuth } from "../context/AuthContext.jsx";
 import { CONTACT_MODES } from "../constants/contactModes";
 
 const getLocalDate = () => {
@@ -17,6 +18,7 @@ const EMPTY_FORM = { topic: "", preferredMode: "email", description: "", appoint
 const SCHEDULED_MODES = ["in_person", "call"];
 
 const SupportRequestForm = ({ onRequestSubmit }) => {
+  const { user } = useAuth();
   const [timezoneOffset] = useState(() => new Date().getTimezoneOffset());
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [appointmentDate, setAppointmentDate] = useState(getLocalDate());
@@ -148,6 +150,9 @@ const SupportRequestForm = ({ onRequestSubmit }) => {
             );
           })}
         </div>
+        {formData.preferredMode === "email" && user?.email && (
+          <p className="form-hint">A counselor will reply by email to {user.email}.</p>
+        )}
       </fieldset>
 
       {needsSlot && (

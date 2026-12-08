@@ -272,6 +272,7 @@
   color: var(--color-primary-800);
 }
 
+.support-item__emailed,
 .support-item__pending {
   display: flex;
   align-items: center;

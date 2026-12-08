@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import supportRoutes from "../routes/supportRoutes.js";
 import SupportRequest from "../models/SupportRequest.js";
-import { googleMeetClient, GoogleMeetError } from "../services/googleMeetService.js";
+import { googleMeetClient } from "../services/googleMeetService.js";
+import { GoogleApiError } from "../services/googleAccessToken.js";
 
 const acceptHandler = () => {
   const layer = supportRoutes.stack.find(
@@ -136,7 +137,7 @@ test("only call requests with a future session time can be accepted", async () =
 
 test("a Google problem is passed on to the counselor with its message", async () => {
   googleMeetClient.createMeeting = async () => {
-    throw new GoogleMeetError("Google Meet isn't set up on the server yet.", {
+    throw new GoogleApiError("Google Meet isn't set up on the server yet.", {
       code: "GOOGLE_MEET_NOT_CONFIGURED",
       status: 503,
     });

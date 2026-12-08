@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGoogleMeetClient, GoogleMeetError } from "../services/googleMeetService.js";
+import { createGoogleMeetClient } from "../services/googleMeetService.js";
+import { GoogleApiError } from "../services/googleAccessToken.js";
 
 const CONFIGURED_ENV = {
   GOOGLE_CLIENT_ID: "client-id",
@@ -49,7 +50,7 @@ test("createMeeting without configuration fails with 503 and calls nothing", asy
   const client = createGoogleMeetClient({ env: {}, fetchImpl });
 
   await assert.rejects(client.createMeeting(MEETING), (err) => {
-    assert.ok(err instanceof GoogleMeetError);
+    assert.ok(err instanceof GoogleApiError);
     assert.equal(err.code, "GOOGLE_MEET_NOT_CONFIGURED");
     assert.equal(err.status, 503);
     return true;

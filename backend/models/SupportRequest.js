@@ -36,9 +36,24 @@ const supportRequestSchema = new mongoose.Schema(
       ref: "User",
     },
     acceptedAt: Date,
+    // Replies a counselor sent to the student by email (requests where the student chose email).
+    emailReplies: [
+      {
+        _id: false,
+        message: { type: String, required: true },
+        sentBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        sentAt: { type: Date, default: Date.now },
+        messageId: String,
+        // True when EMAIL_REDIRECT_TO sent it to a test inbox instead of the student.
+        redirected: { type: Boolean, default: false },
+      },
+    ],
   },
   { timestamps: true }
 );
+
+// Longest reply a counselor can send by email.
+export const MAX_EMAIL_REPLY_LENGTH = 5000;
 
 // Modes where the student books a 30-minute session slot.
 export const SCHEDULED_MODES = ["in_person", "call"];
