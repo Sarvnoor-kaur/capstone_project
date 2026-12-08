@@ -223,6 +223,7 @@ const LandingPage = () => {
             <a href="#features">Features</a>
             <a href="#how-it-works">How it works</a>
             <a href="#privacy">Privacy</a>
+            <Link to="/faq">FAQ</Link>
           </nav>
 
           <div className="landing-nav__actions">
@@ -389,6 +390,9 @@ const LandingPage = () => {
             Mentovya is not an emergency service. If you or someone else is in immediate
             danger, contact your local emergency number.
           </p>
+          <Link to="/faq" className="landing-footer__link">
+            FAQ
+          </Link>
           <p className="landing-footer__copy">&copy; {year} Mentovya</p>
         </div>
       </footer>
