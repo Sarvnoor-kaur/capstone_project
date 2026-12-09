@@ -142,7 +142,11 @@ const PremiumSidebar = ({ isOpen, isMobile, toggleSidebar, userRole = "student" 
           <div className="sidebar__footer">
             <p className="sidebar__help-title">Need to talk now?</p>
             <p className="sidebar__help-text">
-              If you are in crisis, contact local emergency services or a crisis helpline.
+              If you are in crisis, call{" "}
+              <a href="tel:112" aria-label="Call 112, emergency services">112</a> (emergency) or
+              Tele-MANAS{" "}
+              <a href="tel:14416" aria-label="Call 14416, Tele-MANAS mental health helpline">14416</a>{" "}
+              or <a href="tel:18008914416">1-800-891-4416</a> (free, 24/7).
             </p>
             <Link to="/support" className="sidebar__help-link">
               Request counselor support
