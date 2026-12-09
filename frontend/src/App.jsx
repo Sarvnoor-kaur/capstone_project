@@ -28,6 +28,7 @@ import AssessmentHistoryPage from "./pages/AssessmentHistoryPage";
 import BreathingExercisePage from "./pages/BreathingExercisePage";
 import AnalyticsPage from "./pages/AnalyticsPage";
 import JournalPage from "./pages/JournalPage";
+import WellnessPlanPage from "./pages/WellnessPlanPage";
 import FaqPage from "./pages/FaqPage";
 
 import PremiumLayout from "./components/layout/PremiumLayout";
@@ -155,6 +156,14 @@ function App() {
                 element={
                   <ProtectedRoute allowedRoles={["student"]}>
                     <DashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/wellness-plan"
+                element={
+                  <ProtectedRoute allowedRoles={["student"]}>
+                    <WellnessPlanPage />
                   </ProtectedRoute>
                 }
               />

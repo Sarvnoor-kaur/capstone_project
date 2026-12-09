@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Wind,
   Play,
@@ -26,6 +26,7 @@ import {
 } from "../data/wellnessExercises";
 import PostureVisual from "../components/PostureVisual";
 import PageHeader from "../components/ui/PageHeader";
+import { completePlanActivity } from "../services/wellnessPlanService";
 import "./BreathingExercisePage.css";
 
 const DURATION_OPTIONS = [
@@ -36,6 +37,23 @@ const DURATION_OPTIONS = [
 
 const BreathingExercisePage = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const planActivityId = searchParams.get("planActivityId");
+  const scheduledDate = searchParams.get("scheduledDate");
+  const [planProgressMessage, setPlanProgressMessage] = useState("");
+
+  const reportPlannedExerciseCompletion = useCallback(async () => {
+    if (!planActivityId || !scheduledDate) return;
+    try {
+      await completePlanActivity(planActivityId, scheduledDate);
+      setPlanProgressMessage("Your planned activity is marked complete.");
+    } catch (error) {
+      console.error("Could not update wellness plan after breathing exercise:", error);
+      setPlanProgressMessage(
+        "Your session is complete. The plan could not be updated, but you can mark it complete from your plan."
+      );
+    }
+  }, [planActivityId, scheduledDate]);
 
   // Active Category: 'breathing' | 'yoga' | 'stretching' | 'meditation' | 'relaxation'
   const [activeCategory, setActiveCategory] = useState("breathing");
@@ -188,6 +206,7 @@ const BreathingExercisePage = () => {
           detail: `${completedCycles} ${completedCycles === 1 ? "cycle" : "cycles"}`,
           tagline: selectedBreathing.tagline,
         });
+        void reportPlannedExerciseCompletion();
         setViewState("completed");
         playChime(587);
         return;
@@ -237,6 +256,7 @@ const BreathingExercisePage = () => {
     selectedBreathing,
     selectedDuration,
     completedCycles,
+    reportPlannedExerciseCompletion,
   ]);
 
   // Breathing circle calculations
@@ -370,6 +390,7 @@ const BreathingExercisePage = () => {
       detail: `${selectedGuided.steps.length} of ${selectedGuided.steps.length} steps`,
       tagline: selectedGuided.tagline,
     });
+    void reportPlannedExerciseCompletion();
     setViewState("completed");
     playChime(587);
   };
@@ -782,6 +803,9 @@ const BreathingExercisePage = () => {
           Nice work taking a few minutes for yourself. Short breaks like this can help you reset and
           refocus.
         </p>
+        {planProgressMessage && (
+          <p className="completed__text" role="status">{planProgressMessage}</p>
+        )}
 
         <dl className="completed__stats">
           <div>
