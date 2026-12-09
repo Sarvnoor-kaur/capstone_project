@@ -6,6 +6,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
+import { ThemeProvider } from "./context/ThemeContext.jsx";
 
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
@@ -116,178 +117,180 @@ const AdaptiveFaqRoute = () => {
 
 function App() {
   return (
-    <AuthProvider>
-      <Router>
-        <div className="app-container">
-          <Routes>
-            {/* Public routes */}
-            <Route
-              path="/"
-              element={
-                <PublicRoute>
-                  <LandingPage />
-                </PublicRoute>
-              }
-            />
-            <Route
-              path="/login"
-              element={
-                <PublicRoute>
-                  <LoginPage />
-                </PublicRoute>
-              }
-            />
-            <Route
-              path="/register"
-              element={
-                <PublicRoute>
-                  <RegisterPage />
-                </PublicRoute>
-              }
-            />
-            <Route path="/faq" element={<AdaptiveFaqRoute />} />
+    <ThemeProvider>
+      <AuthProvider>
+        <Router>
+          <div className="app-container">
+            <Routes>
+              {/* Public routes */}
+              <Route
+                path="/"
+                element={
+                  <PublicRoute>
+                    <LandingPage />
+                  </PublicRoute>
+                }
+              />
+              <Route
+                path="/login"
+                element={
+                  <PublicRoute>
+                    <LoginPage />
+                  </PublicRoute>
+                }
+              />
+              <Route
+                path="/register"
+                element={
+                  <PublicRoute>
+                    <RegisterPage />
+                  </PublicRoute>
+                }
+              />
+              <Route path="/faq" element={<AdaptiveFaqRoute />} />
 
-            {/* Protected routes with premium wellness layout */}
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute allowedRoles={["student"]}>
-                  <DashboardPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/mood"
-              element={
-                <ProtectedRoute allowedRoles={["student"]}>
-                  <MoodPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/breathing"
-              element={
-                <ProtectedRoute allowedRoles={["student"]}>
-                  <BreathingExercisePage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/analytics"
-              element={
-                <ProtectedRoute allowedRoles={["student"]}>
-                  <AnalyticsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/journal"
-              element={
-                <ProtectedRoute allowedRoles={["student"]}>
-                  <JournalPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/resources"
-              element={
-                <ProtectedRoute>
-                  <ResourcesPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/support"
-              element={
-                <ProtectedRoute allowedRoles={["student"]}>
-                  <SupportPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/ai-chat"
-              element={
-                <ProtectedRoute allowedRoles={["student"]}>
-                  <AIChatPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin"
-              element={
-                <ProtectedRoute allowedRoles={["counselor"]}>
-                  <CounselorDashboardPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/profile"
-              element={
-                <ProtectedRoute allowedRoles={["student"]}>
-                  <StudentProfilePage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/consent"
-              element={
-                <ProtectedRoute allowedRoles={["student"]}>
-                  <ConsentManagementPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/privacy"
-              element={
-                <ProtectedRoute allowedRoles={["student"]}>
-                  <PrivacySettingsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/assessments"
-              element={
-                <ProtectedRoute allowedRoles={["student"]}>
-                  <AssessmentsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/assessments/:assessmentId/instructions"
-              element={
-                <ProtectedRoute allowedRoles={["student"]}>
-                  <AssessmentInstructionsPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/assessments/:assessmentId/take"
-              element={
-                <ProtectedRoute allowedRoles={["student"]}>
-                  <TakeAssessmentPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/assessments/results/:resultId"
-              element={
-                <ProtectedRoute allowedRoles={["student"]}>
-                  <AssessmentResultPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/assessments/history"
-              element={
-                <ProtectedRoute allowedRoles={["student"]}>
-                  <AssessmentHistoryPage />
-                </ProtectedRoute>
-              }
-            />
-          </Routes>
-        </div>
-      </Router>
-    </AuthProvider>
+              {/* Protected routes with premium wellness layout */}
+              <Route
+                path="/dashboard"
+                element={
+                  <ProtectedRoute allowedRoles={["student"]}>
+                    <DashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/mood"
+                element={
+                  <ProtectedRoute allowedRoles={["student"]}>
+                    <MoodPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/breathing"
+                element={
+                  <ProtectedRoute allowedRoles={["student"]}>
+                    <BreathingExercisePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/analytics"
+                element={
+                  <ProtectedRoute allowedRoles={["student"]}>
+                    <AnalyticsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/journal"
+                element={
+                  <ProtectedRoute allowedRoles={["student"]}>
+                    <JournalPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/resources"
+                element={
+                  <ProtectedRoute>
+                    <ResourcesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/support"
+                element={
+                  <ProtectedRoute allowedRoles={["student"]}>
+                    <SupportPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/ai-chat"
+                element={
+                  <ProtectedRoute allowedRoles={["student"]}>
+                    <AIChatPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin"
+                element={
+                  <ProtectedRoute allowedRoles={["counselor"]}>
+                    <CounselorDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/profile"
+                element={
+                  <ProtectedRoute allowedRoles={["student"]}>
+                    <StudentProfilePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/consent"
+                element={
+                  <ProtectedRoute allowedRoles={["student"]}>
+                    <ConsentManagementPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/privacy"
+                element={
+                  <ProtectedRoute allowedRoles={["student"]}>
+                    <PrivacySettingsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/assessments"
+                element={
+                  <ProtectedRoute allowedRoles={["student"]}>
+                    <AssessmentsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/assessments/:assessmentId/instructions"
+                element={
+                  <ProtectedRoute allowedRoles={["student"]}>
+                    <AssessmentInstructionsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/assessments/:assessmentId/take"
+                element={
+                  <ProtectedRoute allowedRoles={["student"]}>
+                    <TakeAssessmentPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/assessments/results/:resultId"
+                element={
+                  <ProtectedRoute allowedRoles={["student"]}>
+                    <AssessmentResultPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/assessments/history"
+                element={
+                  <ProtectedRoute allowedRoles={["student"]}>
+                    <AssessmentHistoryPage />
+                  </ProtectedRoute>
+                }
+              />
+            </Routes>
+          </div>
+        </Router>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

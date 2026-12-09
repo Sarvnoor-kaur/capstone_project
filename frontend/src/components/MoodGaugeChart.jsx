@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { CHART } from "../theme/chartTheme";
 
 const MoodGaugeChart = ({ entries }) => {
   const score = useMemo(() => {
@@ -25,7 +26,7 @@ const MoodGaugeChart = ({ entries }) => {
           <path
             d="M 20 100 A 80 80 0 0 1 180 100"
             fill="none"
-            stroke="#E5E7EB"
+            stroke={CHART.axis}
             strokeWidth="20"
             strokeLinecap="round"
           />

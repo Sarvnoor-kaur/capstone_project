@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { CheckCircle2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2 } from "lucide-react";
+import ThemeToggle from "../ui/ThemeToggle";
 import "../../pages/AuthPages.css";
 
 const POINTS = [
@@ -41,6 +42,7 @@ const AuthLayout = ({ title, subtitle, children, footer }) => (
     </aside>
 
     <main className="auth__main">
+      <ThemeToggle className="theme-toggle--floating" />
       <div className="auth__mobile-brand">
         <Link to="/" className="brand">
           <span className="brand__mark" aria-hidden="true">M</span>
@@ -49,6 +51,10 @@ const AuthLayout = ({ title, subtitle, children, footer }) => (
       </div>
 
       <div className="auth__form-wrap">
+        <Link to="/" className="auth__back-link">
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>Back to home</span>
+        </Link>
         <h1 className="auth__title">{title}</h1>
         {subtitle && <p className="auth__subtitle">{subtitle}</p>}
         {children}

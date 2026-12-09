@@ -226,7 +226,7 @@
   align-items: center;
   gap: 0.75rem;
   padding: 1.5rem;
-  background: white;
+  background: var(--color-surface);
   border: 2px solid var(--gray-200);
   border-radius: var(--border-radius-lg);
   text-decoration: none;
@@ -330,7 +330,7 @@
 }
 
 .badge-card {
-  background: white;
+  background: var(--color-surface);
   border: 2px solid var(--gray-200);
   border-radius: var(--border-radius-lg);
   padding: 1.25rem;
@@ -370,7 +370,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: linear-gradient(135deg, var(--gray-50) 0%, white 100%);
+  background: linear-gradient(135deg, var(--gray-50) 0%, var(--color-surface) 100%);
   transition: all var(--transition-fast);
 }
 

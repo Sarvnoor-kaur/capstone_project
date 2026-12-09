@@ -14,6 +14,8 @@
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
 
 :root {
+  color-scheme: light;
+
   /* ---------- Brand ---------- */
   --color-primary-50: #f0fdfa;
   --color-primary-100: #ccfbf1;
@@ -29,6 +31,7 @@
   --color-primary-hover: var(--color-primary-800);
   --color-primary-soft: var(--color-primary-50);
   --color-primary-ring: rgba(15, 118, 110, 0.25);
+  --chart-primary-wash: rgba(15, 118, 110, 0.10);
 
   /* ---------- Neutrals (slate) ---------- */
   --color-bg: #f8fafc;
@@ -46,6 +49,7 @@
 
   /* ---------- Status (always paired with an icon or label) ---------- */
   --color-success: #15803d;
+  --color-success-hover: #166534;
   --color-success-bg: #f0fdf4;
   --color-success-border: #bbf7d0;
   --color-warning: #b45309;
@@ -238,6 +242,72 @@
   --border-radius-xl: var(--radius-lg);
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-primary-50: #102a2a;
+  --color-primary-100: #134e4a;
+  --color-primary-200: #115e59;
+  --color-primary-300: #0f766e;
+  --color-primary-500: #14b8a6;
+  --color-primary-600: #2dd4bf;
+  --color-primary-700: #5eead4;
+  --color-primary-800: #99f6e4;
+  --color-primary-900: #ccfbf1;
+  --color-primary: #2dd4bf;
+  --color-primary-hover: #5eead4;
+  --color-primary-soft: #102a2a;
+  --color-primary-ring: rgba(45, 212, 191, 0.3);
+  --chart-primary-wash: rgba(45, 212, 191, 0.14);
+
+  --color-bg: #0b1220;
+  --color-surface: #111827;
+  --color-surface-muted: #1e293b;
+  --color-surface-sunken: #0f172a;
+  --color-border: #293548;
+  --color-border-strong: #475569;
+
+  --color-text: #e2e8f0;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #a3b1c2;
+  --color-text-subtle: #718096;
+  --color-text-inverse: #042f2e;
+
+  --color-success: #4ade80;
+  --color-success-hover: #22c55e;
+  --color-success-bg: #092b1b;
+  --color-success-border: #166534;
+  --color-warning: #fbbf24;
+  --color-warning-bg: #33220a;
+  --color-warning-border: #854d0e;
+  --color-danger: #f87171;
+  --color-danger-hover: #fca5a5;
+  --color-danger-bg: #351417;
+  --color-danger-border: #7f1d1d;
+  --color-info: #60a5fa;
+  --color-info-bg: #142744;
+  --color-info-border: #1d4ed8;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.18);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.24), 0 1px 2px rgba(0, 0, 0, 0.18);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.28);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.34);
+  --shadow-xl: 0 20px 48px rgba(0, 0, 0, 0.42);
+
+  --gradient-overlay: linear-gradient(180deg, rgba(17, 24, 39, 0) 0%, rgba(11, 18, 32, 0.96) 100%);
+  --navy-dark: #f8fafc;
+  --gray-50: #0b1220;
+  --gray-100: #111827;
+  --gray-200: #293548;
+  --gray-300: #334155;
+  --gray-400: #64748b;
+  --gray-500: #94a3b8;
+  --gray-600: #a3b1c2;
+  --gray-700: #cbd5e1;
+  --gray-800: #e2e8f0;
+  --gray-900: #f8fafc;
+}
+
 /* =====================================================================
    BASE
    ===================================================================== */
@@ -261,6 +331,7 @@ body {
   line-height: 1.55;
   color: var(--color-text);
   background: var(--color-bg);
+  transition: background-color var(--transition-base), color var(--transition-base);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -742,8 +813,8 @@ button {
 }
 
 .btn-success:hover:not(:disabled) {
-  background: #166534;
-  border-color: #166534;
+  background: var(--color-success-hover);
+  border-color: var(--color-success-hover);
 }
 
 .btn-danger {

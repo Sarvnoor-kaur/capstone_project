@@ -1,4 +1,5 @@
 import { RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, ResponsiveContainer, Legend } from "recharts";
+import { CHART } from "../theme/chartTheme";
 
 const MoodRadarChart = ({ entries }) => {
   if (!entries || entries.length === 0) {
@@ -32,9 +33,9 @@ const MoodRadarChart = ({ entries }) => {
     <div className="mood-radar-chart">
       <ResponsiveContainer width="100%" height={350}>
         <RadarChart data={data}>
-          <PolarGrid stroke="#DCD6F7" />
-          <PolarAngleAxis dataKey="mood" tick={{ fontSize: 12, fill: "#202338" }} />
-          <PolarRadiusAxis angle={90} domain={[0, 'dataMax']} tick={{ fontSize: 11 }} />
+          <PolarGrid stroke={CHART.grid} />
+          <PolarAngleAxis dataKey="mood" tick={{ fontSize: 12, fill: CHART.text }} />
+          <PolarRadiusAxis angle={90} domain={[0, 'dataMax']} tick={{ fontSize: 11, fill: CHART.tick }} />
           <Radar
             name="Mood Frequency"
             dataKey="frequency"

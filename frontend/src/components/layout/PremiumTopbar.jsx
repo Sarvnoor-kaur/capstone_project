@@ -11,6 +11,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
+import ThemeToggle from "../ui/ThemeToggle";
 import "./PremiumTopbar.css";
 
 const getInitials = (name = "") =>
@@ -95,6 +96,7 @@ const PremiumTopbar = ({ toggleSidebar, sidebarOpen = true }) => {
       </div>
 
       <div className="topbar__right" ref={menuRef}>
+        <ThemeToggle />
         <button
           type="button"
           className="account-trigger"

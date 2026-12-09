@@ -1,6 +1,7 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
+import { ThemeProvider } from "../context/ThemeContext.jsx";
 import FaqPage from "../pages/FaqPage.jsx";
 
 vi.mock("../context/AuthContext.jsx", () => ({
@@ -9,9 +10,11 @@ vi.mock("../context/AuthContext.jsx", () => ({
 
 const renderFaqPage = (props = {}) =>
   render(
-    <MemoryRouter>
-      <FaqPage {...props} />
-    </MemoryRouter>
+    <ThemeProvider>
+      <MemoryRouter>
+        <FaqPage {...props} />
+      </MemoryRouter>
+    </ThemeProvider>
   );
 
 describe("FaqPage", () => {
