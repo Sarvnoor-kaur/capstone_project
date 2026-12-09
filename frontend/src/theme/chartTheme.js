@@ -1,7 +1,6 @@
 /**
  * Chart colours and mark specs, kept in sync with styles/theme.css.
- * Recharts writes SVG attributes, which cannot read CSS variables, so the
- * values are mirrored here as hex.
+ * CSS custom properties keep SVG chart colors in sync with the active theme.
  *
  * Mood scale: diverging (warm = low, cool = high, slate midpoint), validated
  * for colour-blind separation between neighbours. Mood marks always carry a
@@ -9,14 +8,14 @@
  */
 
 export const CHART = {
-  primary: "#0f766e",
-  primaryWash: "rgba(15, 118, 110, 0.10)",
-  surface: "#ffffff",
-  grid: "#e2e8f0",
-  axis: "#cbd5e1",
-  tick: "#64748b",
-  text: "#0f172a",
-  textMuted: "#64748b",
+  primary: "var(--color-primary)",
+  primaryWash: "var(--chart-primary-wash)",
+  surface: "var(--color-surface)",
+  grid: "var(--color-border)",
+  axis: "var(--color-border-strong)",
+  tick: "var(--color-text-muted)",
+  text: "var(--color-text)",
+  textMuted: "var(--color-text-muted)",
   fontFamily: "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif",
 };
 

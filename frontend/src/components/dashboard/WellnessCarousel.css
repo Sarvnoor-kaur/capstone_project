@@ -57,7 +57,7 @@
 .wellness-swiper .swiper-button-prev {
   width: 48px;
   height: 48px;
-  background: white;
+  background: var(--color-surface);
   border-radius: 50%;
   box-shadow: var(--shadow-medium);
   transition: all var(--transition-base);
@@ -92,11 +92,11 @@
 
 /* Wellness Card */
 .wellness-card {
-  background: white;
+  background: var(--color-surface);
   border-radius: var(--radius-xl);
   overflow: hidden;
   box-shadow: var(--shadow-soft);
-  border: 1px solid rgba(220, 214, 247, 0.3);
+  border: 1px solid var(--color-border);
   transition: all var(--transition-base);
   cursor: pointer;
   height: 100%;

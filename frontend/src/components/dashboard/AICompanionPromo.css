@@ -252,3 +252,13 @@
     font-size: 1.25rem;
   }
 }
+
+:root[data-theme="dark"] .promo-content {
+  background: linear-gradient(135deg, #312e81 0%, #134e4a 100%);
+}
+
+:root[data-theme="dark"] .promo-badge,
+:root[data-theme="dark"] .promo-cta {
+  background: var(--color-surface);
+  color: var(--color-text);
+}

@@ -63,7 +63,7 @@
 }
 
 .is-user .chat__bubble {
-  color: #fff;
+  color: var(--color-text-inverse);
   background: var(--color-primary);
   border-bottom-right-radius: var(--radius-xs);
 }
@@ -87,7 +87,8 @@
 }
 
 .is-user .chat__time {
-  color: rgba(255, 255, 255, 0.75);
+  color: var(--color-text-inverse);
+  opacity: 0.78;
   text-align: right;
 }
 

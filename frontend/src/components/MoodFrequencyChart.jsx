@@ -1,4 +1,5 @@
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
+import { CHART } from "../theme/chartTheme";
 
 const MoodFrequencyChart = ({ entries }) => {
   if (!entries || entries.length === 0) {
@@ -49,9 +50,9 @@ const MoodFrequencyChart = ({ entries }) => {
           margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
           layout="horizontal"
         >
-          <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
-          <XAxis type="category" dataKey="mood" tick={{ fontSize: 11 }} />
-          <YAxis type="number" tick={{ fontSize: 12 }} />
+          <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} />
+          <XAxis type="category" dataKey="mood" tick={{ fontSize: 11, fill: CHART.tick }} />
+          <YAxis type="number" tick={{ fontSize: 12, fill: CHART.tick }} />
           <Tooltip content={<CustomTooltip />} />
           <Bar dataKey="count" radius={[8, 8, 0, 0]}>
             {data.map((entry, index) => (

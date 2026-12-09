@@ -370,7 +370,7 @@
 }
 
 .stepper__step.is-current .stepper__dot {
-  color: #fff;
+  color: var(--color-text-inverse);
   background: var(--color-primary);
 }
 

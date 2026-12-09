@@ -476,3 +476,57 @@
     padding: 1.5rem;
   }
 }
+
+:root[data-theme="dark"] .gallery-badge {
+  background: var(--color-primary-50);
+  color: var(--color-primary-800);
+}
+
+:root[data-theme="dark"] .gallery-badge svg {
+  color: var(--color-primary);
+}
+
+:root[data-theme="dark"] .gallery-filter-tabs,
+:root[data-theme="dark"] .gallery-card,
+:root[data-theme="dark"] .gallery-lightbox-modal {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+:root[data-theme="dark"] .gallery-filter-pill.active {
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+:root[data-theme="dark"] .gallery-filter-pill.active .pill-count {
+  background: rgba(4, 47, 46, 0.18);
+  color: var(--color-text-inverse);
+}
+
+:root[data-theme="dark"] .lightbox-close-btn,
+:root[data-theme="dark"] .lightbox-quote-block {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
+}
+
+:root[data-theme="dark"] .lightbox-close-btn:hover {
+  background: var(--color-primary-50);
+}
+
+:root[data-theme="dark"] .lightbox-details-pane {
+  background: var(--color-surface);
+}
+
+:root[data-theme="dark"] .lightbox-cat-badge {
+  background: var(--color-primary-50);
+  color: var(--color-primary-800);
+}
+
+:root[data-theme="dark"] .lightbox-quote-block {
+  border-left-color: var(--color-primary);
+}
+
+:root[data-theme="dark"] .lightbox-action-primary {
+  background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+  color: #f8fafc;
+}

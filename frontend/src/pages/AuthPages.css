@@ -58,6 +58,7 @@
 
 /* ---------- Form side ---------- */
 .auth__main {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -72,6 +73,27 @@
 .auth__form-wrap {
   width: 100%;
   max-width: 400px;
+}
+
+.auth__back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.auth__back-link:hover {
+  color: var(--color-primary-800);
+}
+
+.auth__back-link:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
 }
 
 .auth__title {
@@ -178,6 +200,22 @@
   font-size: var(--text-base);
   color: var(--color-text-muted);
   text-align: center;
+}
+
+:root[data-theme="dark"] .auth__panel {
+  background: #0c3f3b;
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .auth__panel-title,
+:root[data-theme="dark"] .auth__panel .brand,
+:root[data-theme="dark"] .auth__panel .brand:hover {
+  color: #f8fafc;
+}
+
+:root[data-theme="dark"] .auth__panel .brand__mark {
+  background: #2dd4bf;
+  color: #042f2e;
 }
 
 /* ---------- Responsive ---------- */

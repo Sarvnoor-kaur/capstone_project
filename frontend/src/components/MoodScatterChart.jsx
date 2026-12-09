@@ -1,5 +1,6 @@
 import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ZAxis } from "recharts";
 import { format } from "date-fns";
+import { CHART } from "../theme/chartTheme";
 
 const MoodScatterChart = ({ entries }) => {
   if (!entries || entries.length === 0) {
@@ -42,13 +43,13 @@ const MoodScatterChart = ({ entries }) => {
     <div className="mood-scatter-chart">
       <ResponsiveContainer width="100%" height={300}>
         <ScatterChart margin={{ top: 20, right: 20, bottom: 20, left: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
+          <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} />
           <XAxis
             type="number"
             dataKey="x"
             name="Entry"
-            tick={{ fontSize: 11 }}
-            label={{ value: "Entry Number", position: "insideBottom", offset: -10, fontSize: 12 }}
+            tick={{ fontSize: 11, fill: CHART.tick }}
+            label={{ value: "Entry Number", position: "insideBottom", offset: -10, fontSize: 12, fill: CHART.textMuted }}
           />
           <YAxis
             type="number"
@@ -56,7 +57,7 @@ const MoodScatterChart = ({ entries }) => {
             name="Mood"
             domain={[0, 5]}
             ticks={[1, 2, 3, 4, 5]}
-            tick={{ fontSize: 11 }}
+            tick={{ fontSize: 11, fill: CHART.tick }}
           />
           <ZAxis range={[100, 100]} />
           <Tooltip content={<CustomTooltip />} cursor={{ strokeDasharray: '3 3' }} />

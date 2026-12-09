@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { MOOD_SCALE } from "../theme/chartTheme";
 import { MOOD_ICONS } from "../theme/moodIcons";
+import ThemeToggle from "../components/ui/ThemeToggle";
 import "./LandingPage.css";
 
 const FEATURES = [
@@ -227,6 +228,7 @@ const LandingPage = () => {
           </nav>
 
           <div className="landing-nav__actions">
+            <ThemeToggle />
             {!user ? (
               <>
                 <Link to="/login" className="btn btn-ghost">

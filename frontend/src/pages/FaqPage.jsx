@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, ChevronDown, Search, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import PageHeader from "../components/ui/PageHeader";
+import ThemeToggle from "../components/ui/ThemeToggle";
 import { FAQ_SECTIONS, getFaqPlainText } from "../data/faqData";
 import "./FaqPage.css";
 
@@ -304,6 +305,7 @@ const FaqPage = ({ isEmbedded = false }) => {
           </Link>
 
           <div className="faq-public__nav-actions">
+            <ThemeToggle />
             {!user ? (
               <>
                 <Link to="/login" className="btn btn-ghost">
