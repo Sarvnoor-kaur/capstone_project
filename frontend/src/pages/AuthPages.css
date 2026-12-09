@@ -213,6 +213,18 @@
   color: #f8fafc;
 }
 
+:root[data-theme="dark"] .auth__points li {
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .auth__points svg {
+  color: #5eead4;
+}
+
+:root[data-theme="dark"] .auth__panel-note {
+  color: rgba(226, 232, 240, 0.78);
+}
+
 :root[data-theme="dark"] .auth__panel .brand__mark {
   background: #2dd4bf;
   color: #042f2e;
