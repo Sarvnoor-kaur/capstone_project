@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { MessageSquare, CalendarClock, AlertTriangle, Clock3, Mail } from "lucide-react";
+import { MessageSquare, CalendarClock, AlertTriangle, Clock3, Mail, Phone } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import axios from "../api/axiosClient";
 import PageHeader from "../components/ui/PageHeader";
@@ -147,8 +147,33 @@ const SupportPage = () => {
             </p>
             <p>
               Requests aren't monitored around the clock. If you're in immediate danger or thinking
-              about harming yourself, contact local emergency services or a crisis helpline now.
+              about harming yourself, call now:
             </p>
+            {/* Numbers checked against mha.gov.in (112, ERSS) and telemanas.mohfw.gov.in (Tele-MANAS). */}
+            <ul className="support-urgent__lines">
+              <li>
+                <a href="tel:112" className="support-urgent__call" aria-label="Call 112, emergency services">
+                  <Phone size={14} aria-hidden="true" />
+                  112
+                </a>
+                <span>Emergency: police, fire and ambulance</span>
+              </li>
+              <li>
+                <a
+                  href="tel:14416"
+                  className="support-urgent__call"
+                  aria-label="Call 14416, Tele-MANAS mental health helpline"
+                >
+                  <Phone size={14} aria-hidden="true" />
+                  14416
+                </a>
+                <span>
+                  Tele-MANAS: free, confidential mental health support, 24/7. Also{" "}
+                  <a href="tel:18008914416">1-800-891-4416</a>.
+                </span>
+              </li>
+            </ul>
+            <p className="support-urgent__note">Outside India, call your local emergency number.</p>
           </div>
 
           <div className="card">
