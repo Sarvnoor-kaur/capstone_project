@@ -148,6 +148,63 @@
   color: var(--color-warning);
 }
 
+.support-urgent__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.support-urgent__lines li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+/* Big, easy-to-tap call buttons (at least 44px tall for touch screens). */
+.support-urgent__call {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 88px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--color-text);
+  text-decoration: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-md);
+}
+
+.support-urgent__call:hover {
+  border-color: var(--color-warning);
+}
+
+.support-urgent__call:focus-visible {
+  outline: 2px solid var(--color-warning);
+  outline-offset: 2px;
+}
+
+.support-urgent__call svg {
+  color: var(--color-warning);
+}
+
+.support-urgent__lines span {
+  padding-top: 2px;
+}
+
+.support-urgent__note {
+  margin-top: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
 .support-steps {
   margin: var(--space-4) 0 0;
   padding: 0;
