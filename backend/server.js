@@ -14,6 +14,7 @@ import consentRoutes from "./routes/consentRoutes.js";
 import privacyRoutes from "./routes/privacyRoutes.js";
 import assessmentRoutes from "./routes/assessmentRoutes.js";
 import journalRoutes from "./routes/journalRoutes.js";
+import wellnessPlanRoutes from "./routes/wellnessPlanRoutes.js";
 
 // Import seed function
 import { seedAssessments } from "./seed.js";
@@ -61,6 +62,7 @@ app.use("/api/consents", consentRoutes);
 app.use("/api/privacy", privacyRoutes);
 app.use("/api/assessments", assessmentRoutes);
 app.use("/api/journal", journalRoutes);
+app.use("/api/wellness-plan", wellnessPlanRoutes);
 
 
 if (process.env.NODE_ENV === "production") {

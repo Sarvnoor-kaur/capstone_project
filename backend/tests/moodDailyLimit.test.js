@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import MoodEntry from "../models/MoodEntry.js";
+import WellnessPlan from "../models/WellnessPlan.js";
 import moodRoutes from "../routes/moodRoutes.js";
 
 const getCreateHandler = () => {
@@ -38,6 +39,7 @@ test("mood entries have a unique per-user daily index for new entries", () => {
 test("rejects a second mood entry for the current UTC day", async () => {
   const originalExists = MoodEntry.exists;
   const originalCreate = MoodEntry.create;
+  const originalPlanFindOne = WellnessPlan.findOne;
   let createCalled = false;
   let query;
   MoodEntry.exists = async (value) => {
@@ -47,6 +49,7 @@ test("rejects a second mood entry for the current UTC day", async () => {
   MoodEntry.create = async () => {
     createCalled = true;
   };
+  WellnessPlan.findOne = async () => null;
 
   try {
     const response = createResponse();
@@ -66,18 +69,21 @@ test("rejects a second mood entry for the current UTC day", async () => {
   } finally {
     MoodEntry.exists = originalExists;
     MoodEntry.create = originalCreate;
+    WellnessPlan.findOne = originalPlanFindOne;
   }
 });
 
 test("stores the server's UTC day instead of a client-supplied date", async () => {
   const originalExists = MoodEntry.exists;
   const originalCreate = MoodEntry.create;
+  const originalPlanFindOne = WellnessPlan.findOne;
   let savedEntry;
   MoodEntry.exists = async () => null;
   MoodEntry.create = async (entry) => {
     savedEntry = entry;
     return entry;
   };
+  WellnessPlan.findOne = async () => null;
 
   try {
     const response = createResponse();
@@ -95,5 +101,6 @@ test("stores the server's UTC day instead of a client-supplied date", async () =
   } finally {
     MoodEntry.exists = originalExists;
     MoodEntry.create = originalCreate;
+    WellnessPlan.findOne = originalPlanFindOne;
   }
 });

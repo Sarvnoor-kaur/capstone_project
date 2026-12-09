@@ -1,6 +1,7 @@
 import express from "express";
 import JournalEntry from "../models/JournalEntry.js";
 import { protect, requireRole } from "../middleware/authMiddleware.js";
+import { recordPlannedActivityCompletion } from "../services/wellnessPlanProgress.js";
 
 const router = express.Router();
 router.use(protect, requireRole(["student"]));
@@ -164,6 +165,11 @@ router.post("/", async (req, res) => {
       tags: cleanTags,
     });
 
+    try {
+      await recordPlannedActivityCompletion(req.user._id, { type: "journal" });
+    } catch (progressError) {
+      console.error("Could not update wellness plan after journal entry:", progressError);
+    }
     res.status(201).json(entry);
   } catch (err) {
     console.error("Error creating journal entry:", err);

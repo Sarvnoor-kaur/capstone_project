@@ -2,6 +2,7 @@ import express from "express";
 import MoodEntry from "../models/MoodEntry.js";
 import StudentProfile from "../models/StudentProfile.js";
 import { isMoodSharingEnabled } from "../services/moodSharingService.js";
+import { recordPlannedActivityCompletion } from "../services/wellnessPlanProgress.js";
 import { protect, requireRole } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
@@ -110,6 +111,11 @@ router.post("/", protect, requireRole(["student"]), async (req, res) => {
       date: now,
       dayKey,
     });
+    try {
+      await recordPlannedActivityCompletion(req.user._id, { type: "mood" });
+    } catch (progressError) {
+      console.error("Could not update wellness plan after mood check-in:", progressError);
+    }
     res.status(201).json(entry);
   } catch (err) {
     if (err.code === 11000) {

@@ -15,13 +15,17 @@ import {
   Users,
   X,
   HelpCircle,
+  Heart,
 } from "lucide-react";
 import "./PremiumSidebar.css";
 
 const STUDENT_NAV = [
   {
     title: "Overview",
-    items: [{ path: "/dashboard", label: "Dashboard", icon: LayoutDashboard }],
+    items: [
+      { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { path: "/wellness-plan", label: "Wellness plan", icon: Heart },
+    ],
   },
   {
     title: "Wellbeing",

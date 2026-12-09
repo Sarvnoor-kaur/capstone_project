@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { NotebookPen, LifeBuoy, BarChart3 } from "lucide-react";
+import { NotebookPen, LifeBuoy, BarChart3, Heart } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import axios from "../api/axiosClient";
 import PageHeader from "../components/ui/PageHeader";
@@ -107,6 +107,9 @@ const DashboardPage = () => {
           <>
             <Link to="/journal" className="btn btn-secondary">
               <NotebookPen size={16} /> New journal entry
+            </Link>
+            <Link to="/wellness-plan" className="btn btn-secondary">
+              <Heart size={16} /> Wellness plan
             </Link>
             <Link to="/support" className="btn btn-primary">
               <LifeBuoy size={16} /> Talk to a counselor

@@ -2,6 +2,7 @@ import AssessmentDefinition from "../models/AssessmentDefinition.js";
 import AssessmentAttempt from "../models/AssessmentAttempt.js";
 import AssessmentResult from "../models/AssessmentResult.js";
 import SafetyEvent from "../models/SafetyEvent.js";
+import { recordPlannedActivityCompletion } from "./wellnessPlanProgress.js";
 
 /**
  * Assessment Service
@@ -142,6 +143,15 @@ export const submitAssessment = async (userId, attemptId, responses) => {
     interpretation,
     completedAt: attempt.completedAt,
   });
+
+  try {
+    await recordPlannedActivityCompletion(userId, {
+      type: "assessment",
+      assessmentType: assessment.assessmentType,
+    });
+  } catch (progressError) {
+    console.error("Could not update wellness plan after assessment:", progressError);
+  }
 
   // Create safety event if score indicates concern
   if (interpretation.severity === "severe" || interpretation.severity === "moderately_severe") {
