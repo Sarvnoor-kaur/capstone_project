@@ -22,6 +22,7 @@ import {
 import { MOOD_SCALE } from "../theme/chartTheme";
 import { MOOD_ICONS } from "../theme/moodIcons";
 import ThemeToggle from "../components/ui/ThemeToggle";
+import SystemDiagram from "../components/landing/SystemDiagram";
 import "./LandingPage.css";
 
 const FEATURES = [
@@ -223,6 +224,7 @@ const LandingPage = () => {
           <nav className="landing-nav__links" aria-label="Sections">
             <a href="#features">Features</a>
             <a href="#how-it-works">How it works</a>
+            <a href="#care-flow">Safety &amp; care</a>
             <a href="#privacy">Privacy</a>
             <Link to="/faq">FAQ</Link>
           </nav>
@@ -340,7 +342,24 @@ const LandingPage = () => {
           </div>
         </section>
 
-        <section className="landing-section" id="privacy">
+        <section className="landing-section" id="care-flow">
+          <div className="landing-container">
+            <div className="landing-section__header">
+              <p className="landing-eyebrow">Safety &amp; care flow</p>
+              <h2 className="landing-section__title">
+                Support that matches how you are feeling
+              </h2>
+              <p className="landing-section__subtitle">
+                From everyday study stress handled by the AI companion to high-risk moments
+                that connect you straight to a campus counselor, you always get the right care.
+              </p>
+            </div>
+
+            <SystemDiagram />
+          </div>
+        </section>
+
+        <section className="landing-section landing-section--muted" id="privacy">
           <div className="landing-container privacy-block">
             <div>
               <p className="landing-eyebrow">Privacy</p>
