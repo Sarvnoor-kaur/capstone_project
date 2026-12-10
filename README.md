@@ -40,10 +40,8 @@
 - [Running the Application](#️-running-the-application)
 - [API Integration](#-api-integration)
 - [Security and Privacy](#-security-and-privacy)
-- [Limitations](#️-limitations)
 - [Future Enhancements](#-future-enhancements)
 - [Disclaimer](#️-disclaimer)
-- [License](#-license)
 
 ---
 
@@ -618,16 +616,6 @@ Sensitive user information should never be exposed through public logs, source c
 
 ---
 
-## ⚠️ Limitations
-
-- Emotion detection may not fully understand sarcasm, ambiguity or complex emotional expressions
-- Risk classification depends on the quality and representativeness of the training data
-- Generative AI responses may occasionally be inaccurate or inappropriate
-- Multilingual emotional expressions may not be handled equally well
-- Counselor intervention depends on availability and notification delivery
-- AI predictions cannot replace professional psychological assessment
-
----
 
 ## 🚀 Future Enhancements
 
@@ -650,11 +638,6 @@ It is **not** designed to diagnose, treat or prevent mental health conditions. A
 
 The platform aims to complement institutional counseling services and does not replace qualified mental health professionals. Students experiencing serious emotional distress should seek support from qualified professionals or appropriate emergency services.
 
----
-
-## 📄 License
-
-No open-source license has been specified yet. All rights remain with the project owners unless a license is added to the repository.
 
 ---
 
