@@ -62,7 +62,6 @@ const COUNSELOR_NAV = [
     items: [
       { path: "/admin", label: "Counselor hub", icon: Users },
       { path: "/resources", label: "Resources", icon: BookOpen },
-      { path: "/faq", label: "FAQ", icon: HelpCircle },
     ],
   },
 ];

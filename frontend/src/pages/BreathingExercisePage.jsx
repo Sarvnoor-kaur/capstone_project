@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Wind,
@@ -7,24 +7,16 @@ import {
   RotateCcw,
   Square,
   ArrowLeft,
-  Clock,
   CheckCircle2,
   Volume2,
   VolumeX,
-  ChevronRight,
-  ChevronLeft,
   Info,
-  RefreshCw,
-  Lightbulb,
   Check,
-  Layers,
 } from "lucide-react";
 import {
   WELLNESS_CATEGORIES,
   BREATHING_EXERCISES,
-  GUIDED_WELLNESS_EXERCISES,
 } from "../data/wellnessExercises";
-import PostureVisual from "../components/PostureVisual";
 import PageHeader from "../components/ui/PageHeader";
 import { completePlanActivity } from "../services/wellnessPlanService";
 import "./BreathingExercisePage.css";
@@ -55,10 +47,10 @@ const BreathingExercisePage = () => {
     }
   }, [planActivityId, scheduledDate]);
 
-  // Active Category: 'breathing' | 'yoga' | 'stretching' | 'meditation' | 'relaxation'
+  // The only available wellness category is breathing.
   const [activeCategory, setActiveCategory] = useState("breathing");
 
-  // Navigation states: 'select' | 'breathing-session' | 'guided-session' | 'completed'
+  // Navigation states: 'select' | 'breathing-session' | 'completed'
   const [viewState, setViewState] = useState("select");
 
   // Selection state for breathing
@@ -77,16 +69,6 @@ const BreathingExercisePage = () => {
   const [totalSecondsLeft, setTotalSecondsLeft] = useState(180);
   const totalSecondsLeftRef = useRef(180);
   const [completedCycles, setCompletedCycles] = useState(0);
-
-  // Active Guided Activity State (Yoga, Stretching, Meditation, PMR)
-  const [selectedGuided, setSelectedGuided] = useState(GUIDED_WELLNESS_EXERCISES[0]);
-  const [currentStepIndex, setCurrentStepIndex] = useState(0);
-  const [stepSecondsLeft, setStepSecondsLeft] = useState(45);
-  const [isStepTimerRunning, setIsStepTimerRunning] = useState(true);
-  const [autoAdvance, setAutoAdvance] = useState(true);
-  const [completedSteps, setCompletedSteps] = useState(new Set());
-  const [sessionStartTime, setSessionStartTime] = useState(null);
-  const [totalGuidedDurationPracticed, setTotalGuidedDurationPracticed] = useState(0);
 
   // Completed item memory for celebration screen
   const [lastCompletedExercise, setLastCompletedExercise] = useState(null);
@@ -276,125 +258,6 @@ const BreathingExercisePage = () => {
     circleScale = currentBreathingPhase.phase === "hold-in" ? 1.45 : 1.0;
   }
 
-  // ══════════════════════════════════════════════════════════════
-  // STEP-BY-STEP GUIDED EXERCISES ENGINE (YOGA, STRETCHING, ETC.)
-  // ══════════════════════════════════════════════════════════════
-  const handleStartGuided = (exercise) => {
-    setSelectedGuided(exercise);
-    setCurrentStepIndex(0);
-    const initialDuration = exercise.steps[0]?.durationSec || 45;
-    setStepSecondsLeft(initialDuration);
-    setIsStepTimerRunning(true);
-    setCompletedSteps(new Set());
-    setSessionStartTime(Date.now());
-    setViewState("guided-session");
-    playChime(520);
-  };
-
-  const currentStep = useMemo(() => {
-    if (!selectedGuided || !selectedGuided.steps) return null;
-    return selectedGuided.steps[currentStepIndex] || selectedGuided.steps[0];
-  }, [selectedGuided, currentStepIndex]);
-
-  // Step countdown timer tick (1 second)
-  useEffect(() => {
-    if (viewState !== "guided-session" || !isStepTimerRunning) return;
-
-    const timer = setInterval(() => {
-      setStepSecondsLeft((prev) => {
-        if (prev <= 1) {
-          playChime(480);
-          setCompletedSteps((prevSet) => new Set(prevSet).add(currentStepIndex));
-
-          if (autoAdvance) {
-            if (currentStepIndex < selectedGuided.steps.length - 1) {
-              const nextIdx = currentStepIndex + 1;
-              setCurrentStepIndex(nextIdx);
-              return selectedGuided.steps[nextIdx]?.durationSec || 45;
-            } else {
-              handleCompleteGuidedExercise();
-              return 0;
-            }
-          }
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [viewState, isStepTimerRunning, currentStepIndex, selectedGuided, autoAdvance, playChime]);
-
-  const handleNextStep = () => {
-    if (!selectedGuided) return;
-    setCompletedSteps((prev) => new Set(prev).add(currentStepIndex));
-    if (currentStepIndex < selectedGuided.steps.length - 1) {
-      const nextIdx = currentStepIndex + 1;
-      setCurrentStepIndex(nextIdx);
-      setStepSecondsLeft(selectedGuided.steps[nextIdx]?.durationSec || 45);
-      setIsStepTimerRunning(true);
-      playChime(440);
-    } else {
-      handleCompleteGuidedExercise();
-    }
-  };
-
-  const handlePreviousStep = () => {
-    if (currentStepIndex > 0) {
-      const prevIdx = currentStepIndex - 1;
-      setCurrentStepIndex(prevIdx);
-      setStepSecondsLeft(selectedGuided.steps[prevIdx]?.durationSec || 45);
-      setIsStepTimerRunning(true);
-    }
-  };
-
-  const handleJumpToStep = (index) => {
-    if (!selectedGuided || index < 0 || index >= selectedGuided.steps.length) return;
-    setCurrentStepIndex(index);
-    setStepSecondsLeft(selectedGuided.steps[index]?.durationSec || 45);
-    setIsStepTimerRunning(true);
-  };
-
-  const handleRestartStep = () => {
-    if (!currentStep) return;
-    setStepSecondsLeft(currentStep.durationSec || 45);
-    setIsStepTimerRunning(true);
-    playChime(520);
-  };
-
-  const handleRestartFullExercise = () => {
-    setCurrentStepIndex(0);
-    setStepSecondsLeft(selectedGuided.steps[0]?.durationSec || 45);
-    setIsStepTimerRunning(true);
-    setCompletedSteps(new Set());
-    playChime(520);
-  };
-
-  const handleExitGuided = () => {
-    setIsStepTimerRunning(false);
-    setViewState("select");
-  };
-
-  const handleCompleteGuidedExercise = () => {
-    setIsStepTimerRunning(false);
-    const durationSpentSec = sessionStartTime
-      ? Math.max(1, Math.round((Date.now() - sessionStartTime) / 1000))
-      : 180;
-    const durationMinFormatted = Math.max(1, Math.round(durationSpentSec / 60));
-    setTotalGuidedDurationPracticed(durationMinFormatted);
-
-    setLastCompletedExercise({
-      name: selectedGuided.name,
-      category: selectedGuided.category,
-      duration: `${durationMinFormatted} min`,
-      detail: `${selectedGuided.steps.length} of ${selectedGuided.steps.length} steps`,
-      tagline: selectedGuided.tagline,
-    });
-    void reportPlannedExerciseCompletion();
-    setViewState("completed");
-    playChime(587);
-  };
-
   // Format seconds to mm:ss
   const formatTime = (totalSec) => {
     const sec = Math.ceil(totalSec);
@@ -411,13 +274,6 @@ const BreathingExercisePage = () => {
       ((totalBreathingSessionSec - totalSecondsLeft) / totalBreathingSessionSec) * 100
     )
   );
-
-  // Filter guided exercises by selected category
-  const activeGuidedList = useMemo(() => {
-    return GUIDED_WELLNESS_EXERCISES.filter((ex) => ex.category === activeCategory);
-  }, [activeCategory]);
-
-  const activeCategoryInfo = WELLNESS_CATEGORIES.find((c) => c.id === activeCategory);
 
   const soundButton = (
     <button
@@ -438,11 +294,11 @@ const BreathingExercisePage = () => {
       <div className="page breathing">
         <PageHeader
           eyebrow="Wellbeing"
-          title="Breathing and movement"
-          subtitle="Short guided exercises to help you settle, stretch and reset between classes."
+          title="Breathing Exercises"
+          subtitle="Guided breathwork practices to calm your mind, steady your attention, and reset."
         />
 
-        <div className="tabs" role="tablist" aria-label="Exercise type">
+        <div className="tabs" role="tablist" aria-label="Breathing exercise options">
           {WELLNESS_CATEGORIES.map((cat) => (
             <button
               key={cat.id}
@@ -458,120 +314,72 @@ const BreathingExercisePage = () => {
           ))}
         </div>
 
-        {activeCategory === "breathing" ? (
-          <>
-            <div className="card breathing-options">
-              <div className="breathing-options__group">
-                <span className="form-label" id="duration-label">
-                  Session length
-                </span>
-                <div className="segmented" role="group" aria-labelledby="duration-label">
-                  {DURATION_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      className={selectedDuration === opt.value ? "active" : ""}
-                      aria-pressed={selectedDuration === opt.value}
-                      onClick={() => setSelectedDuration(opt.value)}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <label className="switch">
-                <input
-                  type="checkbox"
-                  checked={skipHolds}
-                  onChange={(e) => setSkipHolds(e.target.checked)}
-                />
-                <span className="switch__track" aria-hidden="true" />
-                <span>
-                  Gentle mode <span className="text-muted">(skip breath holds)</span>
-                </span>
-              </label>
+        <div className="card breathing-options">
+          <div className="breathing-options__group">
+            <span className="form-label" id="duration-label">
+              Session length
+            </span>
+            <div className="segmented" role="group" aria-labelledby="duration-label">
+              {DURATION_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={selectedDuration === opt.value ? "active" : ""}
+                  aria-pressed={selectedDuration === opt.value}
+                  onClick={() => setSelectedDuration(opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
+          </div>
+          <label className="switch">
+            <input
+              type="checkbox"
+              checked={skipHolds}
+              onChange={(e) => setSkipHolds(e.target.checked)}
+            />
+            <span className="switch__track" aria-hidden="true" />
+            <span>
+              Gentle mode <span className="text-muted">(skip breath holds)</span>
+            </span>
+          </label>
+        </div>
 
-            <div className="exercise-grid">
-              {BREATHING_EXERCISES.map((exercise) => (
-                <article key={exercise.id} className="card exercise-card">
-                  <div className="exercise-card__head">
-                    <span className="exercise-card__icon" aria-hidden="true">
-                      <Wind size={18} />
-                    </span>
-                    <span className="badge">{exercise.tagline}</span>
-                  </div>
-                  <h2 className="exercise-card__title">{exercise.name}</h2>
-                  <p className="exercise-card__desc">{exercise.description}</p>
-                  <dl className="exercise-card__pattern">
-                    <dt>Rhythm</dt>
-                    <dd>{exercise.patternDisplay}</dd>
-                  </dl>
-                  <ul className="exercise-card__benefits">
-                    {exercise.benefits.map((b) => (
-                      <li key={b}>
-                        <Check size={14} aria-hidden="true" />
-                        {b}
-                      </li>
-                    ))}
-                  </ul>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-block exercise-card__start"
-                    onClick={() => handleStartBreathing(exercise)}
-                  >
-                    <Play size={16} aria-hidden="true" />
-                    Start {exercise.name.toLowerCase()}
-                  </button>
-                </article>
-              ))}
-            </div>
-          </>
-        ) : (
-          <>
-            {activeCategoryInfo?.description && (
-              <p className="breathing__intro">{activeCategoryInfo.description}</p>
-            )}
-            <div className="exercise-grid">
-              {activeGuidedList.map((exercise) => (
-                <article key={exercise.id} className="card exercise-card exercise-card--guided">
-                  <div className="exercise-card__visual">
-                    <PostureVisual exerciseId={exercise.id} stepNumber={1} />
-                  </div>
-                  <div className="exercise-card__meta">
-                    <span className="badge">{exercise.difficulty}</span>
-                    <span>
-                      <Clock size={14} aria-hidden="true" />
-                      {exercise.estimatedDuration}
-                    </span>
-                    <span>
-                      <Layers size={14} aria-hidden="true" />
-                      {exercise.steps.length} steps
-                    </span>
-                  </div>
-                  <h2 className="exercise-card__title">{exercise.name}</h2>
-                  <p className="exercise-card__desc">{exercise.description}</p>
-                  <ul className="exercise-card__benefits">
-                    {exercise.benefits.slice(0, 3).map((b) => (
-                      <li key={b}>
-                        <Check size={14} aria-hidden="true" />
-                        {b}
-                      </li>
-                    ))}
-                  </ul>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-block exercise-card__start"
-                    onClick={() => handleStartGuided(exercise)}
-                  >
-                    <Play size={16} aria-hidden="true" />
-                    Start exercise
-                  </button>
-                </article>
-              ))}
-            </div>
-          </>
-        )}
+        <div className="exercise-grid">
+          {BREATHING_EXERCISES.map((exercise) => (
+            <article key={exercise.id} className="card exercise-card">
+              <div className="exercise-card__head">
+                <span className="exercise-card__icon" aria-hidden="true">
+                  <Wind size={18} />
+                </span>
+                <span className="badge">{exercise.tagline}</span>
+              </div>
+              <h2 className="exercise-card__title">{exercise.name}</h2>
+              <p className="exercise-card__desc">{exercise.description}</p>
+              <dl className="exercise-card__pattern">
+                <dt>Rhythm</dt>
+                <dd>{exercise.patternDisplay}</dd>
+              </dl>
+              <ul className="exercise-card__benefits">
+                {exercise.benefits.map((b) => (
+                  <li key={b}>
+                    <Check size={14} aria-hidden="true" />
+                    {b}
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                className="btn btn-primary btn-block exercise-card__start"
+                onClick={() => handleStartBreathing(exercise)}
+              >
+                <Play size={16} aria-hidden="true" />
+                Start {exercise.name.toLowerCase()}
+              </button>
+            </article>
+          ))}
+        </div>
 
         <div className="alert alert-info breathing__notice">
           <Info size={16} aria-hidden="true" />
@@ -669,126 +477,6 @@ const BreathingExercisePage = () => {
     );
   }
 
-  /* ------------------------------------------------------- Guided session */
-  if (viewState === "guided-session" && currentStep) {
-    const isLast = currentStepIndex === selectedGuided.steps.length - 1;
-    return (
-      <div className="page breathing">
-        <div className="session-bar">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={handleExitGuided}>
-            <ArrowLeft size={16} aria-hidden="true" />
-            Exit
-          </button>
-          <div className="session-bar__title">
-            <strong>{selectedGuided.name}</strong>
-            <span>{selectedGuided.tagline}</span>
-          </div>
-          {soundButton}
-        </div>
-
-        <nav className="stepper" aria-label="Exercise steps">
-          {selectedGuided.steps.map((st, idx) => {
-            const isCurrent = idx === currentStepIndex;
-            const isDone = completedSteps.has(idx) || idx < currentStepIndex;
-            return (
-              <button
-                key={st.stepNumber}
-                type="button"
-                className={`stepper__step ${isCurrent ? "is-current" : ""} ${isDone ? "is-done" : ""}`}
-                onClick={() => handleJumpToStep(idx)}
-                aria-current={isCurrent ? "step" : undefined}
-                title={st.title}
-              >
-                <span className="stepper__dot">{isDone && !isCurrent ? <Check size={12} aria-hidden="true" /> : idx + 1}</span>
-                <span className="stepper__label">Step {idx + 1}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <section className="card guided">
-          <div className="guided__visual">
-            <PostureVisual exerciseId={selectedGuided.id} stepNumber={currentStep.stepNumber} />
-            <div className="guided__timer">
-              <Clock size={14} aria-hidden="true" />
-              <strong>{formatTime(stepSecondsLeft)}</strong>
-            </div>
-          </div>
-
-          <div className="guided__content">
-            <p className="page-eyebrow">
-              Step {currentStepIndex + 1} of {selectedGuided.steps.length}
-              {currentStep.subtitle ? ` · ${currentStep.subtitle}` : ""}
-            </p>
-            <h1 className="guided__title">{currentStep.title}</h1>
-            <p className="guided__instruction">{currentStep.instruction}</p>
-
-            <div className="guided__note">
-              <Wind size={16} aria-hidden="true" />
-              <div>
-                <p className="guided__note-label">Breathing</p>
-                <p>{currentStep.breathingCue}</p>
-              </div>
-            </div>
-
-            {currentStep.tip && (
-              <div className="guided__note">
-                <Lightbulb size={16} aria-hidden="true" />
-                <div>
-                  <p className="guided__note-label">Tip</p>
-                  <p>{currentStep.tip}</p>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
-        <div className="guided__controls">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={handlePreviousStep}
-            disabled={currentStepIndex === 0}
-          >
-            <ChevronLeft size={16} aria-hidden="true" />
-            Previous
-          </button>
-
-          <div className="guided__controls-center">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => setIsStepTimerRunning(!isStepTimerRunning)}
-            >
-              {isStepTimerRunning ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
-              {isStepTimerRunning ? "Pause timer" : "Resume timer"}
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={handleRestartStep}>
-              <RotateCcw size={16} aria-hidden="true" />
-              Restart step
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={handleRestartFullExercise}>
-              <RefreshCw size={16} aria-hidden="true" />
-              Start over
-            </button>
-          </div>
-
-          {isLast ? (
-            <button type="button" className="btn btn-primary" onClick={handleCompleteGuidedExercise}>
-              Finish
-              <CheckCircle2 size={16} aria-hidden="true" />
-            </button>
-          ) : (
-            <button type="button" className="btn btn-primary" onClick={handleNextStep}>
-              Next step
-              <ChevronRight size={16} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
-
   /* ------------------------------------------------------------ Completed */
   if (viewState !== "completed") return null;
 
@@ -810,7 +498,7 @@ const BreathingExercisePage = () => {
         <dl className="completed__stats">
           <div>
             <dt>Exercise</dt>
-            <dd>{lastCompletedExercise?.name || selectedGuided?.name || selectedBreathing?.name}</dd>
+            <dd>{lastCompletedExercise?.name || selectedBreathing.name}</dd>
           </div>
           <div>
             <dt>Duration</dt>
@@ -826,13 +514,7 @@ const BreathingExercisePage = () => {
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => {
-              if (lastCompletedExercise?.category === "breathing") {
-                handleStartBreathing(selectedBreathing);
-              } else if (selectedGuided) {
-                handleStartGuided(selectedGuided);
-              }
-            }}
+            onClick={() => handleStartBreathing(selectedBreathing)}
           >
             <RotateCcw size={16} aria-hidden="true" />
             Practice again

@@ -1,10 +1,9 @@
 import React from "react";
 
 /**
- * PostureVisual renders accurate, beautiful, SVG-drawn anatomical posture illustrations
- * tailored specifically for each yoga pose, stretch, meditation step, and PMR routine.
+ * PostureVisual shows an optional exercise photo or a step-specific posture illustration.
  */
-const PostureVisual = ({ exerciseId, stepNumber = 1, className = "" }) => {
+const PostureVisual = ({ exerciseId, stepNumber = 1, className = "", imageUrl, alt = "" }) => {
   // Return specific SVG posture based on exerciseId and stepNumber
   const renderPosture = () => {
     switch (exerciseId) {
@@ -152,24 +151,79 @@ const PostureVisual = ({ exerciseId, stepNumber = 1, className = "" }) => {
         return (
           <svg viewBox="0 0 300 220" className="posture-svg-art" fill="none">
             <rect x="40" y="198" width="220" height="6" rx="3" fill="#e2e8f0" />
-            {/* Grounding energy roots under feet */}
-            <path d="M140 204v10M160 204v10M150 204v12" stroke="#0f766e" strokeWidth="2" strokeLinecap="round" />
-            {/* Head crowned & tall */}
             <circle cx="150" cy="40" r="14" fill="#5fb3aa" stroke="#0f766e" strokeWidth="3" />
-            {/* Upward thread from crown */}
-            <line x1="150" y1="22" x2="150" y2="8" stroke="#5fb3aa" strokeWidth="2.5" strokeDasharray="3 3" />
-            <polygon points="150,4 146,12 154,12" fill="#5fb3aa" />
-            {/* Torso straight vertical line */}
+            {stepNumber === 4 && (
+              <path d="M144 40c2 2 4 2 6 0M152 40c2 2 4 2 6 0" stroke="#0f766e" strokeWidth="1.5" strokeLinecap="round" />
+            )}
             <path d="M150 54v70" stroke="#0f766e" strokeWidth="9" strokeLinecap="round" />
-            {/* Arms resting at sides, palms facing forward */}
-            <path d="M150 68l-26 40 4 15" stroke="#5fb3aa" strokeWidth="6" strokeLinecap="round" />
-            <path d="M150 68l26 40-4 15" stroke="#5fb3aa" strokeWidth="6" strokeLinecap="round" />
-            {/* Legs rooted straight down */}
+            <path d="M150 68l-26 40 4 15M150 68l26 40-4 15" stroke="#5fb3aa" strokeWidth="6" strokeLinecap="round" />
             <path d="M144 124v74M156 124v74" stroke="#0f766e" strokeWidth="7" strokeLinecap="round" />
-            {/* Subtle mountain backdrop triangle */}
-            <polygon points="150,55 70,198 230,198" fill="rgba(15, 118, 110, 0.15)" stroke="rgba(15, 118, 110, 0.15)" strokeWidth="1.5" strokeDasharray="4 4" />
+            {stepNumber === 1 && (
+              <path d="M126 204h48M136 210h28" stroke="#5fb3aa" strokeWidth="2" strokeLinecap="round" />
+            )}
+            {stepNumber === 2 && (
+              <line x1="150" y1="28" x2="150" y2="194" stroke="#5fb3aa" strokeWidth="2" strokeDasharray="4 4" opacity="0.7" />
+            )}
+            {stepNumber === 3 && (
+              <>
+                <line x1="150" y1="22" x2="150" y2="8" stroke="#5fb3aa" strokeWidth="2.5" strokeDasharray="3 3" />
+                <polygon points="150,4 146,12 154,12" fill="#5fb3aa" />
+              </>
+            )}
+            {stepNumber === 4 && (
+              <>
+                <path d="M118 82c-9 7-9 17 0 24M182 82c9 7 9 17 0 24" stroke="#5fb3aa" strokeWidth="2.5" strokeLinecap="round" />
+                <text x="105" y="185" fill="#0f766e" fontSize="10" fontWeight="700">STEADY BREATH</text>
+              </>
+            )}
           </svg>
         );
+
+      case "tree-pose": {
+        const isFirstSide = stepNumber === 3;
+        const isSecondSide = stepNumber === 4;
+        return (
+          <svg viewBox="0 0 300 220" className="posture-svg-art" fill="none">
+            <rect x="40" y="198" width="220" height="6" rx="3" fill="#e2e8f0" />
+            <circle cx="150" cy="40" r="14" fill="#5fb3aa" stroke="#0f766e" strokeWidth="3" />
+            <path d="M150 54v70" stroke="#0f766e" strokeWidth="8" strokeLinecap="round" />
+            {stepNumber === 1 ? (
+              <>
+                <path d="M150 70l-24 42M150 70l24 42" stroke="#5fb3aa" strokeWidth="6" strokeLinecap="round" />
+                <path d="M143 124l-10 74M157 124l10 74" stroke="#0f766e" strokeWidth="7" strokeLinecap="round" />
+                <path d="M126 204h48" stroke="#5fb3aa" strokeWidth="2" strokeLinecap="round" />
+              </>
+            ) : (
+              <>
+                {stepNumber === 2 ? (
+                  <path d="M150 76l-20 35 20 5M150 76l20 35-20 5" stroke="#5fb3aa" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+                ) : (
+                  <>
+                    <path d="M150 78l-12 26 12 12M150 78l12 26-12 12" stroke="#5fb3aa" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+                    <circle cx="150" cy="116" r="5" fill="#5fb3aa" />
+                  </>
+                )}
+                {isSecondSide ? (
+                  <>
+                    <path d="M155 124v74M145 124v40q-18 7 0 20v14" stroke="#0f766e" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M155 78l-24 42 17 5M155 78l24 42-17 5" stroke="#5fb3aa" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+                  </>
+                ) : isFirstSide ? (
+                  <>
+                    <path d="M145 124v74M155 124v40q18 7 0 20v14" stroke="#0f766e" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M145 78l24 42-17 5M145 78l-24 42 17 5" stroke="#5fb3aa" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+                  </>
+                ) : (
+                  <>
+                    <path d="M145 124v74M155 124v40q18 7 0 20v14" stroke="#0f766e" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M150 78l-20 34M150 78l20 34" stroke="#5fb3aa" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+                  </>
+                )}
+              </>
+            )}
+          </svg>
+        );
+      }
 
       // ══════════════════════════════════════════════════════════
       // 4. EASY POSE (SUKHASANA)
@@ -178,22 +232,31 @@ const PostureVisual = ({ exerciseId, stepNumber = 1, className = "" }) => {
         return (
           <svg viewBox="0 0 300 220" className="posture-svg-art" fill="none">
             <rect x="35" y="196" width="230" height="6" rx="3" fill="#e2e8f0" />
-            {/* Cushion under sit bones */}
             <ellipse cx="150" cy="182" rx="42" ry="12" fill="#e2e8f0" stroke="#5fb3aa" strokeWidth="2" />
-            {/* Head in calm serenity */}
             <circle cx="150" cy="56" r="15" fill="#e2e8f0" stroke="#0f766e" strokeWidth="3" />
-            {/* Soft closed eye line */}
-            <path d="M144 57c2 2 4 2 6 0M152 57c2 2 4 2 6 0" stroke="#0f766e" strokeWidth="1.5" strokeLinecap="round" />
-            {/* Straight spine */}
+            {stepNumber === 4 ? (
+              <path d="M144 57c2 2 4 2 6 0M152 57c2 2 4 2 6 0" stroke="#0f766e" strokeWidth="1.5" strokeLinecap="round" />
+            ) : (
+              <circle cx="150" cy="58" r="2" fill="#0f766e" />
+            )}
             <path d="M150 71v68" stroke="#0f766e" strokeWidth="8" strokeLinecap="round" />
-            {/* Crossed legs on cushion */}
             <path d="M120 162c-20 0-35 12-10 18h80c25-6 10-18-10-18" stroke="#0f766e" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
-            {/* Arms resting on knees with Chin Mudra */}
             <path d="M150 82l-38 35 12 36M150 82l38 35-12 36" stroke="#5fb3aa" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-            <circle cx="124" cy="153" r="4" fill="#5fb3aa" />
-            <circle cx="176" cy="153" r="4" fill="#5fb3aa" />
-            {/* Mindful aura ring */}
-            <circle cx="150" cy="95" r="55" stroke="rgba(15, 118, 110, 0.15)" strokeWidth="2" strokeDasharray="4 4" />
+            {stepNumber > 1 && (
+              <>
+                <circle cx="124" cy="153" r="4" fill="#5fb3aa" />
+                <circle cx="176" cy="153" r="4" fill="#5fb3aa" />
+              </>
+            )}
+            {stepNumber === 2 && (
+              <path d="M150 46V22M145 28l5-6 5 6" stroke="#5fb3aa" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            )}
+            {stepNumber === 3 && (
+              <path d="M115 94l-12 8M185 94l12 8" stroke="#5fb3aa" strokeWidth="2.5" strokeLinecap="round" />
+            )}
+            {stepNumber === 4 && (
+              <circle cx="150" cy="95" r="55" stroke="rgba(15, 118, 110, 0.15)" strokeWidth="2" strokeDasharray="4 4" />
+            )}
           </svg>
         );
 
@@ -255,23 +318,52 @@ const PostureVisual = ({ exerciseId, stepNumber = 1, className = "" }) => {
       // ══════════════════════════════════════════════════════════
       // 7. SEATED SPINAL TWIST
       // ══════════════════════════════════════════════════════════
+      case "yoga-seated-twist":
       case "seated-spinal-twist":
         return (
           <svg viewBox="0 0 300 200" className="posture-svg-art" fill="none">
             <rect x="40" y="180" width="220" height="6" rx="3" fill="#e2e8f0" />
-            {/* Seated base */}
-            <path d="M120 170h60" stroke="#0f766e" strokeWidth="8" strokeLinecap="round" />
-            {/* Head rotated */}
-            <circle cx="160" cy="55" r="14" fill="#5fb3aa" stroke="#0f766e" strokeWidth="3" />
-            {/* Twisted vertical torso */}
-            <path d="M148 69c8 25-4 50 2 75" stroke="#0f766e" strokeWidth="8" strokeLinecap="round" />
-            {/* Arm crossing over front knee */}
-            <path d="M145 85l-30 40 25 15" stroke="#5fb3aa" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-            {/* Back arm propped behind */}
-            <path d="M155 85l28 35 10 40" stroke="#0f766e" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-            {/* Torso rotation spiral arrow */}
-            <path d="M130 110c15-12 35-12 50 0" stroke="#5fb3aa" strokeWidth="3" strokeLinecap="round" strokeDasharray="4 3" />
-            <polygon points="185,110 178,103 186,98" fill="#5fb3aa" />
+            <path d="M145 150H95l-35 16M155 150l25-24 8 28-20 14h-18" stroke="#0f766e" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+            <circle
+              cx={stepNumber === 3 ? 162 : stepNumber === 4 ? 138 : 150}
+              cy="55"
+              r="14"
+              fill="#5fb3aa"
+              stroke="#0f766e"
+              strokeWidth="3"
+            />
+            <path
+              d={
+                stepNumber === 3
+                  ? "M150 69c18 25 8 50 4 75"
+                  : stepNumber === 4
+                    ? "M150 69c-18 25-8 50-4 75"
+                    : "M150 69v75"
+              }
+              stroke="#0f766e"
+              strokeWidth="8"
+              strokeLinecap="round"
+            />
+            {stepNumber === 1 ? (
+              <path d="M150 82l-28 44M150 82l28 44" stroke="#5fb3aa" strokeWidth="6" strokeLinecap="round" />
+            ) : stepNumber === 2 ? (
+              <>
+                <path d="M150 82l-28 40 10 15M150 82l25 38 8 35" stroke="#5fb3aa" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M150 66V28M145 35l5-7 5 7" stroke="#5fb3aa" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </>
+            ) : stepNumber === 3 ? (
+              <>
+                <path d="M150 82l-34 40 28 16M155 82l28 35 10 38" stroke="#5fb3aa" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M128 110c15-12 35-12 50 0" stroke="#5fb3aa" strokeWidth="3" strokeLinecap="round" strokeDasharray="4 3" />
+                <polygon points="185,110 178,103 186,98" fill="#5fb3aa" />
+              </>
+            ) : (
+              <>
+                <path d="M150 82l34 40-28 16M145 82l-28 35-10 38" stroke="#5fb3aa" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M122 110c15-12 35-12 50 0" stroke="#5fb3aa" strokeWidth="3" strokeLinecap="round" strokeDasharray="4 3" />
+                <polygon points="115,110 122,103 114,98" fill="#5fb3aa" />
+              </>
+            )}
           </svg>
         );
 
@@ -365,7 +457,7 @@ const PostureVisual = ({ exerciseId, stepNumber = 1, className = "" }) => {
         }
 
       // ══════════════════════════════════════════════════════════
-      // 10. BODY SCAN & PROGRESSIVE MUSCLE RELAXATION
+      // 10. MINDFUL BODY SCAN
       // ══════════════════════════════════════════════════════════
       default:
         return (
@@ -385,7 +477,7 @@ const PostureVisual = ({ exerciseId, stepNumber = 1, className = "" }) => {
               strokeWidth="3.5"
               fill="rgba(15, 118, 110, 0.15)"
             />
-            <text x="100" y="195" fill="#0f766e" fontSize="11" fontWeight="700">TARGETED MUSCLE RELEASE</text>
+            <text x="100" y="195" fill="#0f766e" fontSize="11" fontWeight="700">MINDFUL BODY SCAN</text>
           </svg>
         );
     }
@@ -393,7 +485,17 @@ const PostureVisual = ({ exerciseId, stepNumber = 1, className = "" }) => {
 
   return (
     <div className={`posture-visual-container ${className}`}>
-      {renderPosture()}
+      {imageUrl ? (
+        <img
+          className="posture-photo"
+          src={imageUrl}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+        />
+      ) : (
+        renderPosture()
+      )}
     </div>
   );
 };

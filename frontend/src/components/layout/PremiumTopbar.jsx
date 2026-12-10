@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import {
-  Search,
   User,
   Lock,
   LogOut,
@@ -29,7 +28,6 @@ const PremiumTopbar = ({ toggleSidebar, sidebarOpen = true }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
   const menuRef = useRef(null);
 
   // Close the account menu on outside click or Escape.
@@ -54,12 +52,6 @@ const PremiumTopbar = ({ toggleSidebar, sidebarOpen = true }) => {
     navigate("/login");
   };
 
-  const handleSearch = (event) => {
-    event.preventDefault();
-    const query = searchQuery.trim();
-    navigate(query ? `/resources?search=${encodeURIComponent(query)}` : "/resources");
-  };
-
   const go = (path) => {
     navigate(path);
     setMenuOpen(false);
@@ -82,17 +74,6 @@ const PremiumTopbar = ({ toggleSidebar, sidebarOpen = true }) => {
             <Menu size={18} />
           </span>
         </button>
-
-        <form className="topbar__search" onSubmit={handleSearch} role="search">
-          <Search className="topbar__search-icon" size={16} aria-hidden="true" />
-          <input
-            type="search"
-            placeholder="Search resources"
-            aria-label="Search resources"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </form>
       </div>
 
       <div className="topbar__right" ref={menuRef}>
