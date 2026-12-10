@@ -22,7 +22,7 @@ import ResourceForm from "../components/ResourceForm";
 import MeetLinkPanel from "../components/MeetLinkPanel";
 import { CONTACT_MODES } from "../constants/contactModes";
 import { formatAppointmentSlot } from "../utils/formatAppointmentSlot";
-import { getMood } from "../theme/chartTheme";
+import { getMood, MOOD_SCALE } from "../theme/chartTheme";
 import { MOOD_ICONS } from "../theme/moodIcons";
 import "./CounselorDashboardPage.css";
 
@@ -266,6 +266,10 @@ const CounselorDashboardPage = () => {
   const [resourcesState, setResourcesState] = useState({ loading: true, error: "" });
   const [students, setStudents] = useState([]);
   const [studentsState, setStudentsState] = useState({ loading: true, error: "" });
+  const [studentSearch, setStudentSearch] = useState("");
+  const [studentAccountFilter, setStudentAccountFilter] = useState("all");
+  const [studentSharingFilter, setStudentSharingFilter] = useState("all");
+  const [studentMoodFilter, setStudentMoodFilter] = useState("all");
   const [historyFor, setHistoryFor] = useState(null);
   const [history, setHistory] = useState(null);
   const [historyState, setHistoryState] = useState({ loading: false, error: "" });
@@ -348,6 +352,35 @@ const CounselorDashboardPage = () => {
   );
 
   const sharingCount = students.filter((s) => s.canViewMood).length;
+  const visibleStudents = useMemo(() => {
+    const query = studentSearch.trim().toLocaleLowerCase();
+    return students.filter((student) => {
+      const matchesSearch =
+        !query ||
+        student.name?.toLocaleLowerCase().includes(query) ||
+        student.email?.toLocaleLowerCase().includes(query);
+      const matchesAccount =
+        studentAccountFilter === "all" ||
+        (studentAccountFilter === "active" ? student.isActive : !student.isActive);
+      const matchesSharing =
+        studentSharingFilter === "all" ||
+        (studentSharingFilter === "sharing" ? student.canViewMood : !student.canViewMood);
+      const mood = student.latestSharedMood;
+      const matchesMood =
+        studentMoodFilter === "all" ||
+        (studentMoodFilter === "none"
+          ? student.canViewMood && !mood
+          : student.canViewMood && String(mood?.mood) === studentMoodFilter);
+      return matchesSearch && matchesAccount && matchesSharing && matchesMood;
+    });
+  }, [students, studentSearch, studentAccountFilter, studentSharingFilter, studentMoodFilter]);
+
+  const hasStudentFilters =
+    studentSearch.trim() ||
+    studentAccountFilter !== "all" ||
+    studentSharingFilter !== "all" ||
+    studentMoodFilter !== "all";
+
   const categories = useMemo(
     () => [...new Set(resources.map((r) => r.category).filter(Boolean))].sort(),
     [resources]
@@ -684,75 +717,154 @@ const CounselorDashboardPage = () => {
                 </div>
               )
             ) : (
-              <div className="table-container hub__table">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Student</th>
-                      <th scope="col">Account</th>
-                      <th scope="col">Mood sharing</th>
-                      <th scope="col">Latest shared check-in</th>
-                      <th scope="col">
-                        <span className="visually-hidden">Actions</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {students.map((student) => {
-                      const latest = student.latestSharedMood;
-                      return (
-                        <tr key={student._id}>
-                          <td>
-                            <div className="hub__student">
-                              <strong>{student.name}</strong>
-                              <span>{student.email}</span>
-                            </div>
-                          </td>
-                          <td>
-                            <span className={`badge ${student.isActive ? "badge-success" : ""}`}>
-                              {student.isActive ? "Active" : "Inactive"}
-                            </span>
-                          </td>
-                          <td>
-                            {student.canViewMood ? (
-                              <span className="badge badge-primary">Sharing</span>
-                            ) : (
-                              <span className="hub__private">
-                                <Lock size={12} aria-hidden="true" />
-                                Private
-                              </span>
-                            )}
-                          </td>
-                          <td>
-                            {!student.canViewMood ? (
-                              <span className="text-muted">–</span>
-                            ) : latest ? (
-                              <div className="hub__latest">
-                                <MoodLabel value={latest.mood} />
-                                <span>{formatDate(latest.date)}</span>
-                              </div>
-                            ) : (
-                              <span className="text-muted">None shared yet</span>
-                            )}
-                          </td>
-                          <td className="hub__row-action">
-                            {student.canViewMood && (
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-sm"
-                                onClick={() => openHistory(student)}
-                              >
-                                View history
-                                <span className="visually-hidden"> for {student.name}</span>
-                              </button>
-                            )}
+              <>
+                <div className="hub__student-filters">
+                  <label>
+                    Search students
+                    <input
+                      type="search"
+                      className="form-input"
+                      value={studentSearch}
+                      onChange={(event) => setStudentSearch(event.target.value)}
+                      placeholder="Name or email"
+                    />
+                  </label>
+                  <label>
+                    Account status
+                    <select
+                      className="form-select"
+                      value={studentAccountFilter}
+                      onChange={(event) => setStudentAccountFilter(event.target.value)}
+                    >
+                      <option value="all">All accounts</option>
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                    </select>
+                  </label>
+                  <label>
+                    Mood sharing
+                    <select
+                      className="form-select"
+                      value={studentSharingFilter}
+                      onChange={(event) => setStudentSharingFilter(event.target.value)}
+                    >
+                      <option value="all">All students</option>
+                      <option value="sharing">Sharing</option>
+                      <option value="private">Private</option>
+                    </select>
+                  </label>
+                  <label>
+                    Latest shared mood
+                    <select
+                      className="form-select"
+                      value={studentMoodFilter}
+                      onChange={(event) => setStudentMoodFilter(event.target.value)}
+                    >
+                      <option value="all">Any mood</option>
+                      <option value="none">No shared check-in</option>
+                      {MOOD_SCALE.map((mood) => (
+                        <option key={mood.value} value={mood.value}>
+                          {mood.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="hub__student-filter-summary" aria-live="polite">
+                    Showing {visibleStudents.length} of {students.length} students
+                    {hasStudentFilters && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          setStudentSearch("");
+                          setStudentAccountFilter("all");
+                          setStudentSharingFilter("all");
+                          setStudentMoodFilter("all");
+                        }}
+                      >
+                        Clear filters
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="table-container hub__table">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Student</th>
+                        <th scope="col">Account</th>
+                        <th scope="col">Mood sharing</th>
+                        <th scope="col">Latest shared check-in</th>
+                        <th scope="col">
+                          <span className="visually-hidden">Actions</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleStudents.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="text-muted">
+                            No students match these filters.
                           </td>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                      ) : (
+                        visibleStudents.map((student) => {
+                          const latest = student.latestSharedMood;
+                          return (
+                            <tr key={student._id}>
+                              <td>
+                                <div className="hub__student">
+                                  <strong>{student.name}</strong>
+                                  <span>{student.email}</span>
+                                </div>
+                              </td>
+                              <td>
+                                <span className={`badge ${student.isActive ? "badge-success" : ""}`}>
+                                  {student.isActive ? "Active" : "Inactive"}
+                                </span>
+                              </td>
+                              <td>
+                                {student.canViewMood ? (
+                                  <span className="badge badge-primary">Sharing</span>
+                                ) : (
+                                  <span className="hub__private">
+                                    <Lock size={12} aria-hidden="true" />
+                                    Private
+                                  </span>
+                                )}
+                              </td>
+                              <td>
+                                {!student.canViewMood ? (
+                                  <span className="text-muted">–</span>
+                                ) : latest ? (
+                                  <div className="hub__latest">
+                                    <MoodLabel value={latest.mood} />
+                                    <span>{formatDate(latest.date)}</span>
+                                  </div>
+                                ) : (
+                                  <span className="text-muted">None shared yet</span>
+                                )}
+                              </td>
+                              <td className="hub__row-action">
+                                {student.canViewMood && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost btn-sm"
+                                    onClick={() => openHistory(student)}
+                                  >
+                                    View history
+                                    <span className="visually-hidden"> for {student.name}</span>
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         </section>

@@ -75,7 +75,9 @@ const RequestItem = ({ request }) => {
         </p>
       )}
 
-      {request.meetLink && <MeetLinkPanel request={request} viewer="student" />}
+      {request.status !== "closed" && request.meetLink && (
+        <MeetLinkPanel request={request} viewer="student" />
+      )}
 
       {awaitingMeetLink && (
         <p className="support-item__pending">
