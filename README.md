@@ -71,16 +71,15 @@ The platform follows a **human-in-the-loop** approach: high-risk interactions ar
 ### 🏠 Landing Page
 
 <p align="center">
-  <img src="docs/screenshots/landing.jpeg" alt="Mentovya landing page" width="900"/>
+  <img src="screenshots/landing.jpeg" alt="Mentovya landing page" width="900"/>
 </p>
 
 ### 📊 Student Dashboard
 
 <p align="center">
-  <img src="docs/screenshots/allthings.jpeg" alt="Mentovya student dashboard with recent check-ins, tools and recommended reading" width="900"/>
+  <img src="screenshots/allthings.jpeg" alt="Mentovya student dashboard with recent check-ins, tools and recommended reading" width="900"/>
 </p>
 
-> More screenshots (AI chat, mood tracker, journal, wellness plan, breathing and counselor escalation) will be added soon.
 
 ---
 
