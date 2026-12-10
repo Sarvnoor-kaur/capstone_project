@@ -42,6 +42,7 @@
 - [Security and Privacy](#-security-and-privacy)
 - [Future Enhancements](#-future-enhancements)
 - [Disclaimer](#️-disclaimer)
+- [Contributors](#-contributors)
 
 ---
 
@@ -67,50 +68,18 @@ The platform follows a **human-in-the-loop** approach: high-risk interactions ar
 
 ## 📸 Screenshots
 
-> Screenshots will be added soon. Save images in `docs/screenshots/` and uncomment the matching lines below.
+### 🏠 Landing Page
 
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <!-- <img src="docs/screenshots/landing.png" alt="Landing page"/> -->
-      <b>Landing Page</b>
-    </td>
-    <td align="center" width="50%">
-      <!-- <img src="docs/screenshots/dashboard.png" alt="Dashboard"/> -->
-      <b>Student Dashboard</b>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <!-- <img src="docs/screenshots/chat.png" alt="AI chat"/> -->
-      <b>AI Chat Support</b>
-    </td>
-    <td align="center">
-      <!-- <img src="docs/screenshots/mood-tracker.png" alt="Mood tracker"/> -->
-      <b>Mood Tracker</b>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <!-- <img src="docs/screenshots/journal.png" alt="Journal"/> -->
-      <b>Private Journal</b>
-    </td>
-    <td align="center">
-      <!-- <img src="docs/screenshots/wellness-plan.png" alt="Wellness plan"/> -->
-      <b>Wellness Plan</b>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <!-- <img src="docs/screenshots/breathing.png" alt="Breathing exercise"/> -->
-      <b>Guided Breathing</b>
-    </td>
-    <td align="center">
-      <!-- <img src="docs/screenshots/counselor-alert.png" alt="Counselor alert"/> -->
-      <b>Counselor Escalation</b>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <img src="screenshots/landing.jpeg" alt="Mentovya landing page" width="900"/>
+</p>
+
+### 📊 Student Dashboard
+
+<p align="center">
+  <img src="screenshots/allthings.jpeg" alt="Mentovya student dashboard with recent check-ins, tools and recommended reading" width="900"/>
+</p>
+
 
 ---
 
@@ -460,7 +429,7 @@ Mentovya/
 │   ├── XGBoost classification/
 │   └── safety screening/
 ├── docs/
-│   └── screenshots/   # README screenshots
+│   └── screenshots/   # README screenshots (landing.jpeg, allthings.jpeg)
 └── README.md
 ```
 
@@ -616,7 +585,6 @@ Sensitive user information should never be exposed through public logs, source c
 
 ---
 
-
 ## 🚀 Future Enhancements
 
 - [ ] Enhanced emotion detection accuracy
@@ -638,6 +606,54 @@ It is **not** designed to diagnose, treat or prevent mental health conditions. A
 
 The platform aims to complement institutional counseling services and does not replace qualified mental health professionals. Students experiencing serious emotional distress should seek support from qualified professionals or appropriate emergency services.
 
+---
+
+## 👥 Contributors
+
+Thanks to everyone who contributed to Mentovya. 💜
+
+<table align="center">
+  <tr>
+    <td align="center" width="150">
+      <a href="https://github.com/Sarvnoor-kaur">
+        <img src="https://github.com/Sarvnoor-kaur.png?size=100" width="90" alt="Sarvnoor-kaur"/><br/>
+        <sub><b>Sarvnoor-kaur</b></sub>
+      </a>
+    </td>
+    <td align="center" width="150">
+      <a href="https://github.com/Sakshi-Kumari-12345">
+        <img src="https://github.com/Sakshi-Kumari-12345.png?size=100" width="90" alt="Sakshi-Kumari-12345"/><br/>
+        <sub><b>Sakshi-Kumari-12345</b></sub>
+      </a>
+    </td>
+    <td align="center" width="150">
+      <a href="https://github.com/PrinceKumar101">
+        <img src="https://github.com/PrinceKumar101.png?size=100" width="90" alt="PrinceKumar101"/><br/>
+        <sub><b>PrinceKumar101</b></sub>
+      </a>
+    </td>
+    <td align="center" width="150">
+      <a href="https://github.com/ayushsingh-01">
+        <img src="https://github.com/ayushsingh-01.png?size=100" width="90" alt="ayushsingh-01"/><br/>
+        <sub><b>ayushsingh-01</b></sub>
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="150">
+      <a href="https://github.com/srinivaslucky07-cloud">
+        <img src="https://github.com/srinivaslucky07-cloud.png?size=100" width="90" alt="srinivaslucky07-cloud"/><br/>
+        <sub><b>srinivaslucky07-cloud</b></sub>
+      </a>
+    </td>
+    <td align="center" width="150">
+      <a href="https://github.com/Anmolkannaujiya">
+        <img src="https://github.com/Anmolkannaujiya.png?size=100" width="90" alt="Anmolkannaujiya"/><br/>
+        <sub><b>Anmolkannaujiya</b></sub>
+      </a>
+    </td>
+  </tr>
+</table>
 
 ---
 
